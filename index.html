@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINANZAS INTERSIBUNDOY TV S.A.S</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#10243a;--blue:#1769aa;--bg:#f3f6fa;--green:#16834a;--red:#c0392b;--muted:#64748b}
+*{box-sizing:border-box}
+body{margin:0;font:15px Arial,sans-serif;background:var(--bg);color:#172536}
+header{background:linear-gradient(120deg,#10243a,#1769aa);color:white;padding:22px 4%;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+header h1{margin:0;font-size:24px}
+header p{margin:6px 0 0;color:#dbeafe}
+.wrap{max-width:1400px;margin:auto;padding:22px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:#e3ebf4;color:#18324c;font-weight:700;cursor:pointer}
+nav button.active,.primary{background:var(--blue);color:white}
+button.danger{background:#fee2e2;color:#991b1b}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.card,.panel{background:white;border-radius:13px;padding:17px;box-shadow:0 2px 10px #10243a0d}
+.card small{color:var(--muted)}
+.num{font-size:25px;font-weight:800;margin-top:9px}
+.green{color:var(--green)}
+.red{color:var(--red)}
+.panel{margin-bottom:16px}
+.panel h2{margin:0 0 14px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{display:block;font-size:13px;color:#475569;font-weight:700}
+input,select,textarea{width:100%;margin-top:6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:white;font:inherit}
+textarea{min-height:70px}
+form button{margin-top:13px}
+table{width:100%;border-collapse:collapse;min-width:700px}
+th,td{padding:10px;border-bottom:1px solid #e5eaf0;text-align:left;font-size:13px}
+th{background:#f1f5f9;color:#334155}
+.tablewrap{overflow:auto}
+.muted{color:var(--muted)}
+.hidden{display:none}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.notice{background:#eff6ff;border-left:4px solid #1769aa;padding:12px;border-radius:7px;color:#1e3a5f;margin-bottom:15px}
+.filter-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.filter-bar label{min-width:165px;flex:1 1 165px}
+.filter-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.summary-strip{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:#334155}
+.header-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.import-summary{background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16834a;border-radius:10px;padding:12px 14px;margin-top:14px;color:#14532d;font-size:13px}
+.import-summary ul{margin:8px 0 0;padding-left:18px}
+.toast-msg{position:fixed;right:20px;bottom:20px;max-width:380px;background:#10243a;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px #10243a33;font-size:13px;z-index:999}
+@media(max-width:600px){.wrap{padding:12px}header{padding:18px}.num{font-size:22px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>INTERSIBUNDOY TV S.A.S</h1>
+    <p>Ingresos · Egresos · Cuentas · Usuarios · Nómina</p>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
+    <button type="button" onclick="exportCSV()">Exportar movimientos CSV</button>
+    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleExcelImport(event)" hidden>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav id="tabs">
+    <button class="active" data-tab="inicio">Resumen</button>
+    <button data-tab="movimientos">Movimientos</button>
+    <button data-tab="usuarios">Pagos de usuarios</button>
+    <button data-tab="nomina">Nómina</button>
+    <button data-tab="cuentas">Cuentas y traslados</button>
+    <button data-tab="informes">Informes</button>
+    <button data-tab="prestamos">Préstamos</button>
+    <button data-tab="cuentas_bancarias">Cuentas bancarias</button>
+    <button data-tab="egresos">Egresos</button>
+  </nav>
+
+  <section id="inicio">
+    <div class="cards">
+      <div class="card"><small>Ingresos del mes</small><div class="num green" id="kIngresos">$0</div></div>
+      <div class="card"><small>Egresos del mes</small><div class="num red" id="kEgresos">$0</div></div>
+      <div class="card"><small>Resultado del mes</small><div class="num" id="kResultado">$0</div></div>
+      <div class="card"><small>Saldo total registrado</small><div class="num" id="kSaldo">$0</div></div>
+    </div>
+    <div class="panel">
+      <h2>Saldo por medio de pago</h2>
+      <div class="cards" id="saldos"></div>
+    </div>
+    <div class="panel">
+      <h2>Últimos movimientos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Cuenta</th><th>Valor</th></tr>
+          </thead>
+          <tbody id="ultimos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="movimientos" class="hidden">
+    <div class="panel">
+      <h2>Registrar ingreso o egreso</h2>
+      <form id="movForm">
+        <div class="grid">
+          <label>Tipo<select name="tipo"><option>Ingreso</option><option>Egreso</option></select></label>
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Valor (COP)<input name="valor" type="number" min="1" step="1" required></label>
+          <label>Cuenta<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Categoría<select name="categoria"><option>Pago de usuario</option><option>Nómina</option><option>Materiales</option><option>Combustible</option><option>Transporte</option><option>Servicios públicos</option><option>Arriendo</option><option>Internet / proveedor</option><option>Mantenimiento</option><option>Impuestos</option><option>Administrativo</option><option>Otro</option></select></label>
+          <label>Persona / usuario<input name="persona" placeholder="Nombre o identificación interna"></label>
+          <label>Referencia<input name="referencia" placeholder="Comprobante / factura"></label>
+          <label>Descripción<input name="descripcion" placeholder="Detalle del movimiento"></label>
+        </div>
+        <button class="primary">Guardar movimiento</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Historial de movimientos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Tipo</th><th>Categoría</th><th>Persona</th><th>Descripción</th><th>Cuenta</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaMov"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="usuarios" class="hidden">
+    <div class="panel">
+      <h2>Registrar pago de usuario</h2>
+      <form id="userForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Usuario / cliente<input name="usuario" required placeholder="Nombre del abonado"></label>
+          <label>Identificación / código<input name="codigo" placeholder="Código de cliente"></label>
+          <label>Mes o período pagado<input name="periodo" placeholder="Ej. diciembre 2026"></label>
+          <label>Valor recibido<input name="valor" type="number" min="1" required></label>
+          <label>Medio<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Referencia<input name="referencia" placeholder="Número de transacción"></label>
+        </div>
+        <button class="primary">Registrar pago</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Pagos registrados</h2>
+      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por fechas">
+        <label>Desde<input type="date" id="userDesde"></label>
+        <label>Hasta<input type="date" id="userHasta"></label>
+        <div class="filter-actions">
+          <button type="button" class="primary" onclick="buscarPagosUsuarios()">Buscar por fechas</button>
+          <button type="button" class="btn" onclick="limpiarBusquedaUsuarios()">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="summary-strip" id="resumenBusquedaUsuarios">
+        <span>Mostrando todos los pagos registrados: <strong>0 pagos</strong></span>
+        <span>Total recaudado: <strong class="green">$0</strong></span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Usuario</th><th>Código</th><th>Período</th><th>Medio</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaUsers"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="nomina" class="hidden">
+    <div class="panel">
+      <h2>Registrar pago de nómina</h2>
+      <form id="payForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Trabajador<input name="trabajador" required></label>
+          <label>Concepto<select name="concepto"><option>Salario</option><option>Anticipo</option><option>Auxilio / bonificación</option><option>Descuento</option><option>Liquidación</option><option>Otro</option></select></label>
+          <label>Valor pagado<input name="valor" type="number" min="1" required></label>
+          <label>Medio<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Período<input name="periodo" placeholder="Ej. noviembre 2026"></label>
+          <label>Observación<input name="observacion"></label>
+        </div>
+        <button class="primary">Registrar pago de nómina</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Historial de nómina</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Trabajador</th><th>Concepto</th><th>Período</th><th>Medio</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaPay"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="cuentas" class="hidden">
+    <div class="notice">Los saldos se calculan desde el saldo inicial que configures y los movimientos registrados. Un traslado mueve dinero entre cuentas y no cuenta como ingreso ni egreso del negocio.</div>
+    <div class="panel">
+      <h2>Configurar saldos iniciales</h2>
+      <form id="saldoForm">
+        <div class="grid">
+          <label>Bancolombia<input name="Bancolombia" type="number" min="0" step="1"></label>
+          <label>Nequi<input name="Nequi" type="number" min="0" step="1"></label>
+          <label>Contactar<input name="Contactar" type="number" min="0" step="1"></label>
+          <label>Efectivo<input name="Efectivo" type="number" min="0" step="1"></label>
+        </div>
+        <button class="primary">Guardar saldos iniciales</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Trasladar entre cuentas</h2>
+      <form id="transferForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Desde<select name="desde"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Hacia<select name="hacia"><option>Nequi</option><option>Bancolombia</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Valor<input name="valor" type="number" min="1" required></label>
+          <label>Referencia<input name="referencia"></label>
+        </div>
+        <button class="primary">Registrar traslado</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="prestamos" class="hidden">
+    <div class="cards">
+      <div class="card"><small>Total prestado recibido pendiente</small><div class="num" id="totalRecibido">$0</div></div>
+      <div class="card"><small>Total prestado otorgado pendiente</small><div class="num" id="totalOtorgado">$0</div></div>
+      <div class="card"><small>Préstamos activos</small><div class="num" id="cantidadPrestamos">0</div></div>
+    </div>
+    <div class="panel">
+      <h2>Registrar préstamo</h2>
+      <form id="loanForm">
+        <div class="grid">
+          <label>Tipo de préstamo<select name="tipo"><option value="Recibido">Préstamo recibido</option><option value="Otorgado">Préstamo otorgado</option></select></label>
+          <label>Persona / entidad<input name="persona" required placeholder="Nombre de quien presta o recibe"></label>
+          <label>Fecha del préstamo<input name="fecha" type="date" required></label>
+          <label>Valor inicial (COP)<input name="valor" type="number" min="1" step="1" required></label>
+          <label>Interés (%)<input name="interes" type="number" min="0" step="0.01" value="0"></label>
+          <label>Fecha límite de pago<input name="vencimiento" type="date"></label>
+          <label>Referencia / contrato<input name="referencia" placeholder="Número de documento"></label>
+          <label>Observaciones<input name="observaciones" placeholder="Condiciones u otros detalles"></label>
+        </div>
+        <button class="primary">Guardar préstamo</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Historial de préstamos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Tipo</th><th>Persona / entidad</th><th>Fecha</th><th>Vencimiento</th><th>Valor inicial</th><th>Saldo pendiente</th><th>Interés</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="listaLoans"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="cuentas_bancarias" class="hidden">
+    <div class="notice">Consulta y administra las cuentas bancarias y billeteras de <strong>INTERSIBUNDOY TV S.A.S</strong>: <strong>Nequi</strong>, <strong>Bancolombia</strong> y la cuenta <strong>Contactar</strong>. Puedes copiar los datos de cada cuenta con un clic.</div>
+    <div class="cards">
+      <div class="card">
+        <small>Saldo actual · Billetera digital</small>
+        <div class="num" style="font-size:20px;color:#1769aa">Nequi</div>
+        <div class="num green" id="saldoCardNequi" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardNequiResumen" style="margin:8px 0 12px;font-size:13px">Sin número configurado · Titular: INTERSIBUNDOY TV S.A.S</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Nequi')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('nequi')">Copiar datos</button></div>
+      </div>
+      <div class="card">
+        <small>Saldo actual · Cuenta bancaria</small>
+        <div class="num" style="font-size:20px;color:#10243a">Bancolombia</div>
+        <div class="num green" id="saldoCardBancolombia" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardBancolombiaResumen" style="margin:8px 0 12px;font-size:13px">Cuenta de Ahorros · Sin cuenta configurada</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Bancolombia')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('bancolombia')">Copiar datos</button></div>
+      </div>
+      <div class="card">
+        <small>Saldo actual · Cuenta bancaria</small>
+        <div class="num" style="font-size:20px;color:#16834a">Contactar</div>
+        <div class="num green" id="saldoCardContactar" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardContactarResumen" style="margin:8px 0 12px;font-size:13px">Cuenta de Ahorros · Sin cuenta configurada</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Contactar')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('contactar')">Copiar datos</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Agregar dinero a cuenta bancaria</h2>
+      <form id="agregarDineroCuentaForm">
+        <div class="grid">
+          <label>Cuenta bancaria<select name="cuenta" id="cuentaDepositoSelect"><option value="Nequi">Nequi</option><option value="Bancolombia">Bancolombia</option><option value="Contactar">Contactar</option></select></label>
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Valor a agregar (COP)<input name="valor" type="number" min="1" step="1" required placeholder="Ej. 50000"></label>
+          <label>Categoría<select name="categoria"><option>Pago de usuario</option><option>Ingreso de caja / recaudo</option><option>Préstamo / aporte</option><option>Otro</option></select></label>
+          <label>Persona / origen<input name="persona" placeholder="Quién envía o concepto"></label>
+          <label>Referencia<input name="referencia" placeholder="Nro. comprobante"></label>
+          <label>Descripción<input name="descripcion" placeholder="Ej. Recaudo o abono a cuenta"></label>
+        </div>
+        <button class="primary">Agregar dinero a la cuenta</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Configurar cuentas bancarias</h2>
+      <form id="bankInfoForm">
+        <div class="grid">
+          <label>Titular / Razón social<input name="titular" placeholder="INTERSIBUNDOY TV S.A.S"></label>
+          <label>NIT / Identificación<input name="nit" placeholder="Ej. 900.000.000-0"></label>
+          <label>Número Nequi<input name="nequiNumero" placeholder="Ej. 310 000 0000"></label>
+          <label>Nota Nequi<input name="nequiNota" placeholder="Ej. Recaudo facturas ISP"></label>
+          <label>Tipo de cuenta Bancolombia<select name="bancolombiaTipo"><option>Cuenta de Ahorros</option><option>Cuenta Corriente</option></select></label>
+          <label>Número de cuenta Bancolombia<input name="bancolombiaCuenta" placeholder="Ej. 123-456789-00"></label>
+          <label>Nota Bancolombia<input name="bancolombiaNota" placeholder="Ej. Cuenta principal o convenio"></label>
+          <label>Banco / Tipo cuenta Contactar<input name="contactarBanco" placeholder="Ej. Cuenta de Ahorros / Banco"></label>
+          <label>Número de cuenta Contactar<input name="contactarCuenta" placeholder="Ej. 987-654321-00"></label>
+          <label>Titular / Nota Contactar<input name="contactarNota" placeholder="Ej. Recaudo / Soporte / Observación"></label>
+        </div>
+        <button class="primary">Guardar cuentas bancarias</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Directorio de cuentas bancarias</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Cuenta</th><th>Tipo / Número</th><th>Titular / NIT</th><th>Nota / Detalle</th><th>Acción</th></tr>
+          </thead>
+          <tbody id="listaCuentasBancarias"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="egresos" class="hidden">
+    <div class="cards">
+      <div class="card"><small>Total egresos del mes</small><div class="num red" id="eMes">$0</div></div>
+      <div class="card"><small>Total egresos históricos</small><div class="num red" id="eHistorico">$0</div></div>
+      <div class="card"><small>Cantidad de egresos</small><div class="num" id="eCantidad">0</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Registrar nuevo egreso</h2>
+      <form id="egresoForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Valor (COP)<input name="valor" type="number" min="1" step="1" required placeholder="Ej. 120000"></label>
+          <label>Cuenta<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Categoría<select name="categoria"><option>Nómina</option><option>Materiales</option><option>Combustible</option><option>Transporte</option><option>Servicios públicos</option><option>Arriendo</option><option>Internet / proveedor</option><option>Mantenimiento</option><option>Impuestos</option><option>Administrativo</option><option>Otro</option></select></label>
+          <label>Persona / proveedor<input name="persona" placeholder="Nombre del proveedor o beneficiario"></label>
+          <label>Referencia<input name="referencia" placeholder="Factura / recibo / comprobante"></label>
+          <label>Descripción<input name="descripcion" placeholder="Detalle del egreso"></label>
+        </div>
+        <button class="primary">Registrar egreso</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Historial de egresos</h2>
+      <div class="filter-bar" aria-label="Filtrar egresos">
+        <label>Desde<input type="date" id="egresoDesde" onchange="renderEgresos()"></label>
+        <label>Hasta<input type="date" id="egresoHasta" onchange="renderEgresos()"></label>
+        <label>Cuenta
+          <select id="egresoCuenta" onchange="renderEgresos()">
+            <option value="">Todas las cuentas</option>
+            <option>Bancolombia</option>
+            <option>Nequi</option>
+            <option>Contactar</option>
+            <option>Efectivo</option>
+          </select>
+        </label>
+        <label>Categoría
+          <select id="egresoCategoria" onchange="renderEgresos()">
+            <option value="">Todas las categorías</option>
+            <option>Nómina</option>
+            <option>Materiales</option>
+            <option>Combustible</option>
+            <option>Transporte</option>
+            <option>Servicios públicos</option>
+            <option>Arriendo</option>
+            <option>Internet / proveedor</option>
+            <option>Mantenimiento</option>
+            <option>Impuestos</option>
+            <option>Administrativo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button type="button" class="btn" onclick="limpiarFiltrosEgresos()">Limpiar filtros</button>
+        </div>
+      </div>
+
+      <div class="summary-strip" id="resumenFiltroEgresos">
+        <span>Egresos filtrados: <strong>0</strong></span>
+        <span>Total filtrado: <strong class="red">$0</strong></span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Categoría</th><th>Persona / proveedor</th><th>Descripción</th><th>Referencia</th><th>Cuenta</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaEgresos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="informes" class="hidden">
+    <div class="panel">
+      <h2>Informe por período</h2>
+      <div class="grid">
+        <label>Desde<input id="desde" type="date"></label>
+        <label>Hasta<input id="hasta" type="date"></label>
+      </div>
+      <button class="primary" onclick="informe()">Consultar</button>
+      <div id="resultadoInforme" style="margin-top:15px"></div>
+    </div>
+    <div class="panel">
+      <h2>Respaldo de información</h2>
+      <p class="muted">Descarga una copia JSON para guardar todos los registros en un lugar seguro o restaurarlos en este navegador, o importa archivos de Excel (.xlsx, .xls) y CSV (.csv).</p>
+      <div class="actions">
+        <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
+        <button type="button" onclick="backup()">Descargar respaldo</button>
+        <label class="btn">Restaurar respaldo<input type="file" accept=".json,application/json" onchange="restore(event)" hidden></label>
+        <button type="button" class="danger" onclick="borrarTodo()">Borrar todos los datos</button>
+      </div>
+      <div id="resumenImportacionExcel"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://eytfdwqgcczwspkjsghw.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Sm8TeCXPUf-qt3pMYsbfTw_gyCcr6IX';
+
+let sb = null;
+if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase && typeof window.supabase.createClient === 'function') {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+const $ = s => document.querySelector(s);
+const money = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(n) || 0);
+
+function notify(msg) {
+  try {
+    const prev = document.querySelector('.toast-msg');
+    if (prev) prev.remove();
+    const box = document.createElement('div');
+    box.className = 'toast-msg';
+    box.textContent = msg;
+    document.body.appendChild(box);
+    setTimeout(() => { if (box.parentNode) box.remove(); }, 3400);
+  } catch (err) {
+    console.error('Error al mostrar notificación:', err);
+  }
+}
+
+const defaultBankInfo = {
+  titular: 'INTERSIBUNDOY TV S.A.S',
+  nit: '',
+  nequiNumero: '',
+  nequiNota: 'Recaudo mensual de servicio',
+  bancolombiaTipo: 'Cuenta de Ahorros',
+  bancolombiaCuenta: '',
+  bancolombiaNota: 'Transferencias y consignaciones',
+  contactarBanco: 'Cuenta de Ahorros',
+  contactarCuenta: '',
+  contactarNota: 'Cuenta adicional Contactar'
+};
+
+function createEmptyDb() {
+  return {
+    mov: [],
+    users: [],
+    pay: [],
+    loans: [],
+    base: { Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 },
+    trans: [],
+    bankInfo: { ...defaultBankInfo }
+  };
+}
+
+let db = createEmptyDb();
+let userDateFilter = { desde: '', hasta: '', active: false };
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+document.querySelectorAll('form input[type=date]').forEach(x => {
+  if (!x.value) x.value = today();
+});
+
+document.querySelectorAll('nav button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('section').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab));
+  };
+});
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function uid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem('ispFinanzas', JSON.stringify(db));
+  } catch (err) {
+    console.error('Error guardando en localStorage:', err);
+  }
+}
+
+function loadLocalFallback() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('ispFinanzas') || 'null');
+    if (raw && typeof raw === 'object') {
+      db.mov = Array.isArray(raw.mov) ? raw.mov : [];
+      db.users = Array.isArray(raw.users) ? raw.users : [];
+      db.pay = Array.isArray(raw.pay) ? raw.pay : [];
+      db.loans = Array.isArray(raw.loans) ? raw.loans : [];
+      db.trans = Array.isArray(raw.trans) ? raw.trans : [];
+      db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, raw.base || {});
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, raw.bankInfo || {});
+    }
+  } catch (err) {
+    console.error('Error cargando localStorage:', err);
+  }
+  render();
+}
+
+async function loadInitialDb() {
+  if (!sb) {
+    loadLocalFallback();
+    return;
+  }
+  try {
+    const [mRes, uRes, pRes, lRes, tRes, cRes] = await Promise.all([
+      sb.from('movimientos').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('pagos_usuarios').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('nomina').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('prestamos').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('traslados').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('config_finanzas').select('*').eq('id', 'default').maybeSingle()
+    ]);
+
+    const firstError = [mRes, uRes, pRes, lRes, tRes, cRes].find(r => r && r.error);
+    if (firstError) throw firstError.error;
+
+    db.mov = Array.isArray(mRes.data) ? mRes.data : [];
+    db.users = Array.isArray(uRes.data) ? uRes.data : [];
+    db.pay = Array.isArray(pRes.data) ? pRes.data : [];
+    db.loans = Array.isArray(lRes.data) ? lRes.data : [];
+    db.trans = Array.isArray(tRes.data) ? tRes.data : [];
+
+    if (cRes.data) {
+      db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, cRes.data.base || {});
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, cRes.data.bank_info || {});
+    }
+
+    saveLocal();
+    render();
+  } catch (err) {
+    console.error('Error cargando desde Supabase:', err);
+    notify('No se pudo sincronizar con Supabase. Usando datos locales.');
+    loadLocalFallback();
+  }
+}
+
+function ensureAccounts() {
+  const accs = ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'];
+  db.base = db.base || {};
+  accs.forEach(a => {
+    if (typeof db.base[a] !== 'number' || Number.isNaN(db.base[a])) db.base[a] = 0;
+  });
+}
+
+function balances() {
+  ensureAccounts();
+  let x = { ...db.base };
+  db.mov.forEach(m => {
+    if (typeof x[m.cuenta] !== 'number') x[m.cuenta] = 0;
+    x[m.cuenta] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
+  });
+  db.trans.forEach(t => {
+    if (typeof x[t.desde] !== 'number') x[t.desde] = 0;
+    if (typeof x[t.hacia] !== 'number') x[t.hacia] = 0;
+    x[t.desde] -= Number(t.valor || 0);
+    x[t.hacia] += Number(t.valor || 0);
+  });
+  return x;
+}
+
+async function addMove(m) {
+  const localRecord = { ...m, id: m.id || uid() };
+  if (sb) {
+    const payload = { ...localRecord };
+    delete payload.id;
+    const { data, error } = await sb.from('movimientos').insert([payload]).select().single();
+    if (error) {
+      console.error('Error insertando movimiento en Supabase:', error);
+      notify('Error al guardar movimiento en Supabase.');
+      return false;
+    }
+    db.mov.unshift(data || localRecord);
+  } else {
+    db.mov.unshift(localRecord);
+  }
+  saveLocal();
+  render();
+  return true;
+}
+
+$('#movForm').onsubmit = async e => {
+  e.preventDefault();
+  let m = Object.fromEntries(new FormData(e.target));
+  m.valor = Number(m.valor);
+  if (!Number.isFinite(m.valor) || m.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+  const ok = await addMove(m);
+  if (!ok) return;
+  e.target.reset();
+  e.target.fecha.value = today();
+  notify('Movimiento guardado correctamente.');
+};
+
+$('#userForm').onsubmit = async e => {
+  e.preventDefault();
+  let u = Object.fromEntries(new FormData(e.target));
+  u.valor = Number(u.valor);
+  if (!Number.isFinite(u.valor) || u.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+  const localUser = { ...u, id: uid() };
+  if (sb) {
+    const payload = { ...localUser };
+    delete payload.id;
+    const { data, error } = await sb.from('pagos_usuarios').insert([payload]).select().single();
+    if (error) {
+      console.error('Error registrando pago de usuario:', error);
+      return notify('Error al registrar pago de usuario en Supabase.');
+    }
+    db.users.unshift(data || localUser);
+  } else {
+    db.users.unshift(localUser);
+  }
+
+  await addMove({
+    tipo: 'Ingreso',
+    fecha: u.fecha,
+    valor: u.valor,
+    cuenta: u.cuenta,
+    categoria: 'Pago de usuario',
+    persona: u.usuario,
+    referencia: u.referencia,
+    descripcion: 'Pago ' + (u.periodo || '')
+  });
+
+  e.target.reset();
+  e.target.fecha.value = today();
+  notify('Pago de usuario registrado.');
+};
+
+function buscarPagosUsuarios() {
+  const desde = ($('#userDesde')?.value || '').trim();
+  const hasta = ($('#userHasta')?.value || '').trim();
+  if (desde && hasta && desde > hasta) {
+    return notify('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
+  }
+  userDateFilter = { desde, hasta, active: Boolean(desde || hasta) };
+  renderUsuarios();
+}
+
+function limpiarBusquedaUsuarios() {
+  if ($('#userDesde')) $('#userDesde').value = '';
+  if ($('#userHasta')) $('#userHasta').value = '';
+  userDateFilter = { desde: '', hasta: '', active: false };
+  renderUsuarios();
+}
+
+function getFilteredUsers() {
+  const desde = userDateFilter.desde;
+  const hasta = userDateFilter.hasta;
+  if (!desde && !hasta) return db.users;
+  return db.users.filter(u => {
+    const f = u.fecha || '';
+    if (desde && f < desde) return false;
+    if (hasta && f > hasta) return false;
+    return true;
+  });
+}
+
+function renderUsuarios() {
+  const lista = getFilteredUsers();
+  const totalRecaudado = lista.reduce((acc, u) => acc + (Number(u.valor) || 0), 0);
+  const resumenEl = $('#resumenBusquedaUsuarios');
+  if (resumenEl) {
+    let etiquetaRango = 'Mostrando todos los pagos registrados';
+    if (userDateFilter.desde && userDateFilter.hasta) {
+      etiquetaRango = `Pagos del ${esc(userDateFilter.desde)} al ${esc(userDateFilter.hasta)}`;
+    } else if (userDateFilter.desde) {
+      etiquetaRango = `Pagos desde el ${esc(userDateFilter.desde)}`;
+    } else if (userDateFilter.hasta) {
+      etiquetaRango = `Pagos hasta el ${esc(userDateFilter.hasta)}`;
+    }
+    resumenEl.innerHTML = `
+      <span>${etiquetaRango}: <strong>${lista.length} ${lista.length === 1 ? 'pago' : 'pagos'}</strong></span>
+      <span>Total recaudado: <strong class="green">${money(totalRecaudado)}</strong></span>
+    `;
+  }
+  if ($('#listaUsers')) {
+    $('#listaUsers').innerHTML = lista.length
+      ? lista.map(u => `<tr>
+          <td>${esc(u.fecha)}</td>
+          <td>${esc(u.usuario)}</td>
+          <td>${esc(u.codigo)}</td>
+          <td>${esc(u.periodo)}</td>
+          <td>${esc(u.cuenta)}</td>
+          <td>${money(u.valor)}</td>
+          <td><button class="danger" onclick="del('users','${u.id}','pagos_usuarios')">Eliminar</button></td>
+        </tr>`).join('')
+      : `<tr><td colspan="7" class="muted">No se encontraron pagos de usuarios para el criterio seleccionado.</td></tr>`;
+  }
+}
+
+$('#payForm').onsubmit = async e => {
+  e.preventDefault();
+  let p = Object.fromEntries(new FormData(e.target));
+  p.valor = Number(p.valor);
+  if (!Number.isFinite(p.valor) || p.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+  const localPay = { ...p, id: uid() };
+  if (sb) {
+    const payload = { ...localPay };
+    delete payload.id;
+    const { data, error } = await sb.from('nomina').insert([payload]).select().single();
+    if (error) {
+      console.error('Error registrando nómina:', error);
+      return notify('Error al registrar nómina en Supabase.');
+    }
+    db.pay.unshift(data || localPay);
+  } else {
+    db.pay.unshift(localPay);
+  }
+
+  await addMove({
+    tipo: 'Egreso',
+    fecha: p.fecha,
+    valor: p.valor,
+    cuenta: p.cuenta,
+    categoria: 'Nómina',
+    persona: p.trabajador,
+    referencia: '',
+    descripcion: (p.concepto || '') + (p.periodo ? ' - ' + p.periodo : '')
+  });
+
+  e.target.reset();
+  e.target.fecha.value = today();
+  notify('Pago de nómina registrado.');
+};
+
+async function saveConfig() {
+  ensureAccounts();
+  if (sb) {
+    const { error } = await sb.from('config_finanzas').upsert({
+      id: 'default',
+      base: db.base,
+      bank_info: db.bankInfo,
+      updated_at: new Date().toISOString()
+    });
+    if (error) {
+      console.error('Error guardando configuración en Supabase:', error);
+      notify('Error al guardar configuración en Supabase.');
+      return false;
+    }
+  }
+  saveLocal();
+  render();
+  return true;
+}
+
+$('#saldoForm').onsubmit = async e => {
+  e.preventDefault();
+  let f = new FormData(e.target);
+  db.base = {
+    Bancolombia: Number(f.get('Bancolombia') || 0),
+    Nequi: Number(f.get('Nequi') || 0),
+    Contactar: Number(f.get('Contactar') || 0),
+    Efectivo: Number(f.get('Efectivo') || 0)
+  };
+  const ok = await saveConfig();
+  if (ok) notify('Saldos iniciales guardados.');
+};
+
+$('#transferForm').onsubmit = async e => {
+  e.preventDefault();
+  let t = Object.fromEntries(new FormData(e.target));
+  t.valor = Number(t.valor);
+  if (!Number.isFinite(t.valor) || t.valor <= 0) return notify('Ingresa un valor mayor a 0.');
+  if (t.desde === t.hacia) return notify('Selecciona cuentas diferentes.');
+  if (balances()[t.desde] < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
+
+  const localTrans = { ...t, id: uid() };
+  if (sb) {
+    const payload = { ...localTrans };
+    delete payload.id;
+    const { data, error } = await sb.from('traslados').insert([payload]).select().single();
+    if (error) {
+      console.error('Error registrando traslado:', error);
+      return notify('Error al registrar traslado en Supabase.');
+    }
+    db.trans.unshift(data || localTrans);
+  } else {
+    db.trans.unshift(localTrans);
+  }
+
+  saveLocal();
+  render();
+  e.target.reset();
+  e.target.fecha.value = today();
+  notify('Traslado registrado.');
+};
+
+$('#loanForm').onsubmit = async e => {
+  e.preventDefault();
+  let l = Object.fromEntries(new FormData(e.target));
+  l.valor = Number(l.valor);
+  l.saldo = l.valor;
+  l.interes = Number(l.interes) || 0;
+  l.vencimiento = l.vencimiento || null;
+  l.estado = 'Activo';
+  l.abonos = [];
+  l.id = uid();
+
+  if (sb) {
+    const payload = { ...l };
+    delete payload.id;
+    const { data, error } = await sb.from('prestamos').insert([payload]).select().single();
+    if (error) {
+      console.error('Error registrando préstamo:', error);
+      return notify('Error al registrar préstamo en Supabase.');
+    }
+    db.loans.unshift(data || l);
+  } else {
+    db.loans.unshift(l);
+  }
+
+  saveLocal();
+  render();
+  e.target.reset();
+  e.target.fecha.value = today();
+  e.target.interes.value = 0;
+  notify('Préstamo registrado.');
+};
+
+async function abonarPrestamo(id) {
+  let l = db.loans.find(x => String(x.id) === String(id));
+  if (!l) return;
+  let entrada = prompt('¿Cuánto desea abonar? Saldo pendiente: ' + money(l.saldo));
+  if (entrada === null) return;
+  let valor = Number(entrada);
+  if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un abono válido mayor a 0.');
+  if (valor > l.saldo) return notify('El abono no puede superar el saldo pendiente.');
+
+  l.saldo = Math.max(0, Number(l.saldo) - valor);
+  l.abonos = Array.isArray(l.abonos) ? l.abonos : [];
+  l.abonos.push({ fecha: today(), valor });
+  if (l.saldo === 0) l.estado = 'Pagado';
+
+  if (sb) {
+    const { error } = await sb.from('prestamos').update({
+      saldo: l.saldo,
+      estado: l.estado,
+      abonos: l.abonos
+    }).eq('id', id);
+    if (error) {
+      console.error('Error actualizando abono:', error);
+      return notify('Error al guardar abono en Supabase.');
+    }
+  }
+
+  saveLocal();
+  render();
+  notify('Abono registrado correctamente.');
+}
+
+async function eliminarPrestamo(id) {
+  if (sb) {
+    const { error } = await sb.from('prestamos').delete().eq('id', id);
+    if (error) {
+      console.error('Error eliminando préstamo:', error);
+      return notify('Error al eliminar préstamo en Supabase.');
+    }
+  }
+  db.loans = db.loans.filter(x => String(x.id) !== String(id));
+  saveLocal();
+  render();
+  notify('Préstamo eliminado.');
+}
+
+function renderLoans() {
+  const activos = db.loans.filter(l => l.estado !== 'Pagado' && Number(l.saldo) > 0);
+  const recPend = db.loans
+    .filter(l => l.tipo === 'Recibido' && l.estado !== 'Pagado')
+    .reduce((s, l) => s + (Number(l.saldo) || 0), 0);
+  const otoPend = db.loans
+    .filter(l => l.tipo === 'Otorgado' && l.estado !== 'Pagado')
+    .reduce((s, l) => s + (Number(l.saldo) || 0), 0);
+
+  if ($('#totalRecibido')) $('#totalRecibido').textContent = money(recPend);
+  if ($('#totalOtorgado')) $('#totalOtorgado').textContent = money(otoPend);
+  if ($('#cantidadPrestamos')) $('#cantidadPrestamos').textContent = String(activos.length);
+
+  if ($('#listaLoans')) {
+    $('#listaLoans').innerHTML = db.loans.length
+      ? db.loans.map(l => `<tr>
+          <td>${esc(l.tipo)}</td>
+          <td>${esc(l.persona)}</td>
+          <td>${esc(l.fecha)}</td>
+          <td>${esc(l.vencimiento || '-')}</td>
+          <td>${money(l.valor)}</td>
+          <td>${money(l.saldo)}</td>
+          <td>${esc(l.interes ?? 0)}%</td>
+          <td>${esc(l.estado || 'Activo')}</td>
+          <td>
+            <div class="actions">
+              ${l.estado !== 'Pagado' ? `<button class="btn" onclick="abonarPrestamo('${l.id}')">Abonar</button>` : ''}
+              <button class="danger" onclick="eliminarPrestamo('${l.id}')">Eliminar</button>
+            </div>
+          </td>
+        </tr>`).join('')
+      : `<tr><td colspan="9" class="muted">Sin préstamos registrados.</td></tr>`;
+  }
+}
+
+async function del(arr, id, dbTable) {
+  if (!Array.isArray(db[arr])) return;
+  if (sb && dbTable) {
+    const { error } = await sb.from(dbTable).delete().eq('id', id);
+    if (error) {
+      console.error('Error eliminando registro:', error);
+      return notify('Error al eliminar en Supabase.');
+    }
+  }
+  db[arr] = db[arr].filter(x => String(x.id) !== String(id));
+  saveLocal();
+  render();
+  notify('Registro eliminado.');
+}
+
+if ($('#egresoForm')) {
+  $('#egresoForm').onsubmit = async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const valor = Number(data.valor);
+    if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+    const ok = await addMove({
+      tipo: 'Egreso',
+      fecha: data.fecha || today(),
+      valor,
+      cuenta: data.cuenta || 'Bancolombia',
+      categoria: data.categoria || 'Otro',
+      persona: data.persona || '',
+      referencia: data.referencia || '',
+      descripcion: data.descripcion || ('Egreso - ' + (data.categoria || 'Otro'))
+    });
+    if (!ok) return;
+    e.target.reset();
+    e.target.fecha.value = today();
+    notify('Egreso registrado correctamente.');
+  };
+}
+
+function limpiarFiltrosEgresos() {
+  if ($('#egresoDesde')) $('#egresoDesde').value = '';
+  if ($('#egresoHasta')) $('#egresoHasta').value = '';
+  if ($('#egresoCuenta')) $('#egresoCuenta').value = '';
+  if ($('#egresoCategoria')) $('#egresoCategoria').value = '';
+  renderEgresos();
+}
+
+function renderEgresos() {
+  const todosEgresos = db.mov.filter(m => m.tipo === 'Egreso');
+  const mesActual = today().slice(0, 7);
+  const totalMes = todosEgresos
+    .filter(m => m.fecha && m.fecha.startsWith(mesActual))
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  const totalHistorico = todosEgresos.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+
+  if ($('#eMes')) $('#eMes').textContent = money(totalMes);
+  if ($('#eHistorico')) $('#eHistorico').textContent = money(totalHistorico);
+  if ($('#eCantidad')) $('#eCantidad').textContent = String(todosEgresos.length);
+
+  const desde = ($('#egresoDesde')?.value || '').trim();
+  const hasta = ($('#egresoHasta')?.value || '').trim();
+  const cuenta = ($('#egresoCuenta')?.value || '').trim();
+  const categoria = ($('#egresoCategoria')?.value || '').trim();
+
+  const filtrados = todosEgresos.filter(m => {
+    const f = m.fecha || '';
+    if (desde && f < desde) return false;
+    if (hasta && f > hasta) return false;
+    if (cuenta && m.cuenta !== cuenta) return false;
+    if (categoria && m.categoria !== categoria) return false;
+    return true;
+  });
+
+  const totalFiltrado = filtrados.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  if ($('#resumenFiltroEgresos')) {
+    $('#resumenFiltroEgresos').innerHTML = `
+      <span>Egresos filtrados: <strong>${filtrados.length}</strong></span>
+      <span>Total filtrado: <strong class="red">${money(totalFiltrado)}</strong></span>
+    `;
+  }
+
+  if ($('#listaEgresos')) {
+    $('#listaEgresos').innerHTML = filtrados.length
+      ? filtrados.map(m => `<tr>
+          <td>${esc(m.fecha)}</td>
+          <td>${esc(m.categoria)}</td>
+          <td>${esc(m.persona)}</td>
+          <td>${esc(m.descripcion)}</td>
+          <td>${esc(m.referencia)}</td>
+          <td>${esc(m.cuenta)}</td>
+          <td class="red">${money(m.valor)}</td>
+          <td><button class="danger" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></td>
+        </tr>`).join('')
+      : `<tr><td colspan="8" class="muted">No hay egresos registrados con los filtros actuales.</td></tr>`;
+  }
+}
+
+function render() {
+  let b = balances();
+  let month = today().slice(0, 7);
+  let ms = db.mov.filter(m => m.fecha && m.fecha.startsWith(month));
+  let inc = ms.filter(m => m.tipo === 'Ingreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
+  let out = ms.filter(m => m.tipo === 'Egreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
+
+  $('#kIngresos').textContent = money(inc);
+  $('#kEgresos').textContent = money(out);
+  $('#kResultado').textContent = money(inc - out);
+  $('#kSaldo').textContent = money(Object.values(b).reduce((a, n) => a + (Number(n) || 0), 0));
+
+  $('#saldos').innerHTML = Object.entries(b)
+    .map(([k, v]) => `<div class="card"><small>${esc(k)}</small><div class="num">${money(v)}</div></div>`)
+    .join('');
+
+  $('#ultimos').innerHTML = db.mov.slice(0, 8)
+    .map(m => `<tr>
+      <td>${esc(m.fecha)}</td>
+      <td>${esc(m.tipo)}</td>
+      <td>${esc(m.descripcion || m.categoria)}</td>
+      <td>${esc(m.cuenta)}</td>
+      <td class="${m.tipo === 'Ingreso' ? 'green' : 'red'}">${money(m.valor)}</td>
+    </tr>`).join('') || '<tr><td colspan="5">Sin movimientos todavía.</td></tr>';
+
+  $('#listaMov').innerHTML = db.mov
+    .map(m => `<tr>
+      <td>${esc(m.fecha)}</td>
+      <td>${esc(m.tipo)}</td>
+      <td>${esc(m.categoria)}</td>
+      <td>${esc(m.persona)}</td>
+      <td>${esc(m.descripcion)}</td>
+      <td>${esc(m.cuenta)}</td>
+      <td>${money(m.valor)}</td>
+      <td><button class="danger" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></td>
+    </tr>`).join('');
+
+  renderUsuarios();
+
+  $('#listaPay').innerHTML = db.pay
+    .map(p => `<tr>
+      <td>${esc(p.fecha)}</td>
+      <td>${esc(p.trabajador)}</td>
+      <td>${esc(p.concepto)}</td>
+      <td>${esc(p.periodo)}</td>
+      <td>${esc(p.cuenta)}</td>
+      <td>${money(p.valor)}</td>
+      <td><button class="danger" onclick="del('pay','${p.id}','nomina')">Eliminar</button></td>
+    </tr>`).join('');
+
+  renderLoans();
+  renderBankInfo();
+  renderEgresos();
+}
+
+function copiarDato(texto) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(texto)
+        .then(() => notify('Copiado: ' + texto))
+        .catch(() => fallbackCopy(texto));
+    } else {
+      fallbackCopy(texto);
+    }
+  } catch (err) {
+    fallbackCopy(texto);
+  }
+}
+
+function fallbackCopy(texto) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    notify('Copiado: ' + texto);
+  } catch (err) {
+    prompt('Copia la información:', texto);
+  }
+}
+
+function getBankRows() {
+  const info = Object.assign({ ...defaultBankInfo }, db.bankInfo || {});
+  const titularTexto = `${info.titular || 'INTERSIBUNDOY TV S.A.S'}${info.nit ? ' (NIT ' + info.nit + ')' : ''}`;
+  return {
+    nequi: {
+      key: 'nequi',
+      canal: 'Nequi',
+      resumen: `${info.nequiNumero ? 'Nro. ' + info.nequiNumero : 'Sin número configurado'} · ${info.titular || 'INTERSIBUNDOY TV S.A.S'}`,
+      dato: `Billetera Nequi: ${info.nequiNumero || 'No configurado'}`,
+      detalle: titularTexto,
+      nota: info.nequiNota || 'Transferencia inmediata',
+      copiar: `Nequi: ${info.nequiNumero || 'No configurado'} | Titular: ${titularTexto}${info.nequiNota ? ' | ' + info.nequiNota : ''}`
+    },
+    bancolombia: {
+      key: 'bancolombia',
+      canal: 'Bancolombia',
+      resumen: `${info.bancolombiaTipo || 'Cuenta de Ahorros'} · ${info.bancolombiaCuenta || 'Sin cuenta configurada'}`,
+      dato: `${info.bancolombiaTipo || 'Cuenta de Ahorros'}: ${info.bancolombiaCuenta || 'No configurada'}`,
+      detalle: titularTexto,
+      nota: info.bancolombiaNota || 'Transferencia / consignación',
+      copiar: `Bancolombia (${info.bancolombiaTipo || 'Cuenta de Ahorros'}): ${info.bancolombiaCuenta || 'No configurada'} | Titular: ${titularTexto}${info.bancolombiaNota ? ' | ' + info.bancolombiaNota : ''}`
+    },
+    contactar: {
+      key: 'contactar',
+      canal: 'Contactar',
+      resumen: `${info.contactarBanco || 'Cuenta de Ahorros'} · ${info.contactarCuenta || 'Sin cuenta configurada'}`,
+      dato: `${info.contactarBanco || 'Cuenta de Ahorros'}: ${info.contactarCuenta || 'No configurada'}`,
+      detalle: titularTexto,
+      nota: info.contactarNota || 'Cuenta adicional Contactar',
+      copiar: `Cuenta Contactar (${info.contactarBanco || 'Cuenta de Ahorros'}): ${info.contactarCuenta || 'No configurada'} | Titular: ${titularTexto}${info.contactarNota ? ' | ' + info.contactarNota : ''}`
+    }
+  };
+}
+
+function copiarCuenta(tipo) {
+  const bankMap = getBankRows();
+  const item = bankMap[tipo];
+  if (item) copiarDato(item.copiar);
+}
+
+function prepararIngresoCuenta(cuenta) {
+  const sel = $('#cuentaDepositoSelect');
+  if (sel) sel.value = cuenta;
+  const form = $('#agregarDineroCuentaForm');
+  if (form) {
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const valInput = form.querySelector('input[name="valor"]');
+    if (valInput) valInput.focus();
+  }
+}
+
+function renderBankInfo() {
+  ensureAccounts();
+  const b = balances();
+  const info = Object.assign({ ...defaultBankInfo }, db.bankInfo || {});
+  const form = $('#bankInfoForm');
+  if (form) {
+    Object.keys(defaultBankInfo).forEach(k => {
+      if (form.elements[k]) form.elements[k].value = info[k] || '';
+    });
+  }
+  const saldoForm = $('#saldoForm');
+  if (saldoForm) {
+    ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'].forEach(k => {
+      if (saldoForm.elements[k]) saldoForm.elements[k].value = db.base[k] ?? 0;
+    });
+  }
+  if ($('#saldoCardNequi')) $('#saldoCardNequi').textContent = money(b.Nequi || 0);
+  if ($('#saldoCardBancolombia')) $('#saldoCardBancolombia').textContent = money(b.Bancolombia || 0);
+  if ($('#saldoCardContactar')) $('#saldoCardContactar').textContent = money(b.Contactar || 0);
+
+  const bankMap = getBankRows();
+  if ($('#cardNequiResumen')) $('#cardNequiResumen').textContent = bankMap.nequi.resumen;
+  if ($('#cardBancolombiaResumen')) $('#cardBancolombiaResumen').textContent = bankMap.bancolombia.resumen;
+  if ($('#cardContactarResumen')) $('#cardContactarResumen').textContent = bankMap.contactar.resumen;
+
+  const rows = [bankMap.nequi, bankMap.bancolombia, bankMap.contactar];
+  if ($('#listaCuentasBancarias')) {
+    $('#listaCuentasBancarias').innerHTML = rows
+      .map(r => `<tr>
+        <td><strong>${esc(r.canal)}</strong></td>
+        <td>${esc(r.dato)}</td>
+        <td>${esc(r.detalle)}</td>
+        <td>${esc(r.nota)}</td>
+        <td><button class="btn" onclick="copiarDato(${JSON.stringify(r.copiar)})">Copiar</button></td>
+      </tr>`).join('');
+  }
+}
+
+if ($('#bankInfoForm')) {
+  $('#bankInfoForm').onsubmit = async e => {
+    e.preventDefault();
+    db.bankInfo = Object.assign({ ...defaultBankInfo }, db.bankInfo, Object.fromEntries(new FormData(e.target)));
+    const ok = await saveConfig();
+    if (ok) notify('Cuentas bancarias guardadas.');
+  };
+}
+
+if ($('#agregarDineroCuentaForm')) {
+  $('#agregarDineroCuentaForm').onsubmit = async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const valor = Number(data.valor);
+    if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+    const cuenta = data.cuenta || 'Nequi';
+    const ok = await addMove({
+      tipo: 'Ingreso',
+      fecha: data.fecha || today(),
+      valor,
+      cuenta,
+      categoria: data.categoria || 'Ingreso de caja / recaudo',
+      persona: data.persona || '',
+      referencia: data.referencia || '',
+      descripcion: data.descripcion || ('Ingreso directo a ' + cuenta)
+    });
+    if (!ok) return;
+    e.target.reset();
+    e.target.fecha.value = today();
+    if ($('#cuentaDepositoSelect')) $('#cuentaDepositoSelect').value = cuenta;
+    notify('Dinero agregado a ' + cuenta + ' por ' + money(valor) + '.');
+  };
+}
+
+function informe() {
+  let a = $('#desde').value;
+  let z = $('#hasta').value;
+  let arr = db.mov.filter(m => (!a || m.fecha >= a) && (!z || m.fecha <= z));
+  let i = arr.filter(m => m.tipo === 'Ingreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  let o = arr.filter(m => m.tipo === 'Egreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  $('#resultadoInforme').innerHTML = `
+    <h3>Ingresos: ${money(i)}</h3>
+    <h3>Egresos: ${money(o)}</h3>
+    <h2>Resultado: ${money(i - o)}</h2>
+    <p>${arr.length} movimientos encontrados.</p>
+  `;
+}
+
+function download(name, content, type) {
+  let a = document.createElement('a');
+  let u = URL.createObjectURL(new Blob([content], { type }));
+  a.href = u;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(u);
+}
+
+function backup() {
+  download('respaldo_control_financiero_isp.json', JSON.stringify(db, null, 2), 'application/json');
+}
+
+function restore(e) {
+  let f = e.target.files[0];
+  if (!f) return;
+  let r = new FileReader();
+  r.onload = () => {
+    try {
+      let d = JSON.parse(r.result);
+      if (!d || !Array.isArray(d.mov) || !d.base) throw new Error('Formato inválido');
+      db = Object.assign(createEmptyDb(), d);
+      saveLocal();
+      render();
+      notify('Respaldo restaurado correctamente.');
+    } catch (err) {
+      notify('Archivo de respaldo no válido.');
+    }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+}
+
+function exportCSV() {
+  let rows = [
+    ['Fecha', 'Tipo', 'Categoría', 'Persona', 'Descripción', 'Cuenta', 'Valor'],
+    ...db.mov.map(m => [m.fecha, m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
+  ];
+  let csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\n');
+  download('movimientos_isp.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
+}
+
+function borrarTodo() {
+  if (!confirm('¿Deseas borrar todos los datos locales de este navegador?')) return;
+  db = createEmptyDb();
+  userDateFilter = { desde: '', hasta: '', active: false };
+  if ($('#userDesde')) $('#userDesde').value = '';
+  if ($('#userHasta')) $('#userHasta').value = '';
+  saveLocal();
+  render();
+  notify('Todos los registros locales han sido borrados.');
+}
+
+function abrirSelectorExcel() {
+  const input = $('#excelFileInput');
+  if (!input) return notify('No se encontró el selector de archivos.');
+  input.value = '';
+  input.click();
+}
+
+function normKey(key) {
+  return String(key ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function normalizeImportedDate(val) {
+  if (!val) return today();
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  if (typeof val === 'number' && Number.isFinite(val) && val > 20000 && val < 80000) {
+    const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+
+  const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmy) {
+    let day = Number(dmy[1]);
+    let month = Number(dmy[2]);
+    let year = Number(dmy[3]);
+    if (year < 100) year += 2000;
+    if (month > 12 && day <= 12) [day, month] = [month, day];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return today();
+}
+
+function normalizeImportedNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.round(val) : NaN;
+  if (val === null || val === undefined) return NaN;
+  let s = String(val).replace(/cop|\$/gi, '').trim();
+  if (!s) return NaN;
+
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    s = s.replace(/,/g, '');
+  } else {
+    s = s.replace(/\s+/g, '').replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n) : NaN;
+}
+
+function normalizeAccount(val) {
+  const clean = normKey(val);
+  if (clean.includes('nequi')) return 'Nequi';
+  if (clean.includes('bancolombia') || clean.includes('ahorro') || clean.includes('corriente')) return 'Bancolombia';
+  if (clean.includes('contactar')) return 'Contactar';
+  if (clean.includes('efectivo') || clean.includes('caja')) return 'Efectivo';
+  return 'Bancolombia';
+}
+
+function normalizeTipoImport(tipoRaw, categoriaRaw, sheetName) {
+  const t = normKey(tipoRaw);
+  if (t.startsWith('egr') || t.includes('salida') || t.includes('gasto') || t.includes('nomina')) {
+    return 'Egreso';
+  }
+  if (t.startsWith('ing') || t.includes('entrada') || t.includes('recaudo') || t.includes('abono')) {
+    return 'Ingreso';
+  }
+  if (normKey(sheetName).includes('egreso')) return 'Egreso';
+  const c = normKey(categoriaRaw);
+  if (c.includes('pago de usuario') || c.includes('usuario')) return 'Ingreso';
+  return 'Ingreso';
+}
+
+function pickField(rowMap, aliases) {
+  for (const alias of aliases) {
+    const key = normKey(alias);
+    if (Object.prototype.hasOwnProperty.call(rowMap, key)) {
+      const v = rowMap[key];
+      if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+    }
+  }
+  return '';
+}
+
+async function handleExcelImport(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  try {
+    notify('Leyendo archivo...');
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+
+    const movBatch = [];
+    const userBatch = [];
+    let skipped = 0;
+
+    for (const sheetName of workbook.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+      for (const r of rows) {
+        const rMap = {};
+        Object.entries(r).forEach(([k, v]) => {
+          const nk = normKey(k);
+          if (nk && !(nk in rMap)) rMap[nk] = v;
+        });
+
+        if (Object.values(rMap).every(v => String(v ?? '').trim() === '')) continue;
+
+        const val = normalizeImportedNumber(pickField(rMap, ['valor', 'valor cop', 'valor recibido', 'monto', 'total', 'abono']));
+        if (!Number.isFinite(val) || val <= 0) {
+          skipped++;
+          continue;
+        }
+
+        const f = normalizeImportedDate(pickField(rMap, ['fecha', 'dia']));
+        const acc = normalizeAccount(pickField(rMap, ['cuenta', 'medio', 'banco']));
+        const usr = String(pickField(rMap, ['usuario', 'cliente', 'abonado', 'suscriptor']) || '').trim();
+        const tipoRaw = pickField(rMap, ['tipo', 'movimiento', 'clase']);
+        const catRaw = String(pickField(rMap, ['categoria', 'rubro', 'concepto']) || 'Otro').trim() || 'Otro';
+        const refVal = String(pickField(rMap, ['referencia', 'comprobante', 'factura']) || '').trim();
+        const perVal = String(pickField(rMap, ['periodo', 'mes']) || '').trim();
+        const tipoClean = normKey(tipoRaw);
+
+        if ((usr || normKey(sheetName).includes('usuario')) && !tipoClean.startsWith('egr')) {
+          const userRow = {
+            id: uid(),
+            fecha: f,
+            usuario: usr || 'Usuario',
+            codigo: String(pickField(rMap, ['codigo', 'identificacion', 'id']) || '').trim(),
+            periodo: perVal,
+            valor: val,
+            cuenta: acc,
+            referencia: refVal
+          };
+          userBatch.push(userRow);
+
+          movBatch.push({
+            id: uid(),
+            tipo: 'Ingreso',
+            fecha: f,
+            valor: val,
+            cuenta: acc,
+            categoria: 'Pago de usuario',
+            persona: userRow.usuario,
+            referencia: refVal,
+            descripcion: perVal ? ('Pago ' + perVal) : 'Pago de usuario importado'
+          });
+        } else {
+          const tipoNorm = normalizeTipoImport(tipoRaw, catRaw, sheetName);
+          movBatch.push({
+            id: uid(),
+            tipo: tipoNorm,
+            fecha: f,
+            valor: val,
+            cuenta: acc,
+            categoria: catRaw,
+            persona: String(pickField(rMap, ['persona', 'proveedor', 'beneficiario', 'trabajador']) || usr).trim(),
+            referencia: refVal,
+            descripcion: String(pickField(rMap, ['descripcion', 'detalle', 'observacion']) || perVal || catRaw).trim()
+          });
+        }
+      }
+    }
+
+    if (!movBatch.length && !userBatch.length) {
+      return notify('No se encontraron filas válidas para importar.');
+    }
+
+    if (sb) {
+      if (userBatch.length) {
+        const cleanUsers = userBatch.map(({ id, ...rest }) => rest);
+        const { error: uErr } = await sb.from('pagos_usuarios').insert(cleanUsers);
+        if (uErr) throw uErr;
+      }
+      if (movBatch.length) {
+        const cleanMovs = movBatch.map(({ id, ...rest }) => rest);
+        const { error: mErr } = await sb.from('movimientos').insert(cleanMovs);
+        if (mErr) throw mErr;
+      }
+      await loadInitialDb();
+    } else {
+      db.users.unshift(...userBatch);
+      db.mov.unshift(...movBatch);
+      saveLocal();
+      render();
+    }
+
+    if ($('#resumenImportacionExcel')) {
+      $('#resumenImportacionExcel').innerHTML = `
+        <div class="import-summary">
+          <strong>Importación completada (${esc(file.name)}):</strong>
+          <ul>
+            <li>Movimientos importados: <strong>${movBatch.length}</strong></li>
+            <li>Pagos de usuarios importados: <strong>${userBatch.length}</strong></li>
+            <li>Filas omitidas por valor inválido: <strong>${skipped}</strong></li>
+          </ul>
+        </div>
+      `;
+    }
+
+    notify(`Importación exitosa: ${movBatch.length} movimiento(s) cargados.`);
+  } catch (err) {
+    console.error('Error importando:', err);
+    notify('Error al procesar o guardar el archivo Excel/CSV.');
+  } finally {
+    event.target.value = '';
+  }
+}
+
+loadInitialDb();
+</script>
+</body>
+</html>
