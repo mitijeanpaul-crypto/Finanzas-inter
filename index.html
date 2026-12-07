@@ -55,7 +55,7 @@ th{background:#f1f5f9;color:#334155}
 <header>
   <div>
     <h1>INTERSIBUNDOY TV S.A.S</h1>
-    <p></p>
+    <p>Ingresos · Egresos · Cuentas · Usuarios · Nómina</p>
   </div>
   <div class="header-actions">
     <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
@@ -496,6 +496,28 @@ let userDateFilter = { desde: '', hasta: '', active: false };
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+function toIsoDate(val) {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmyMatch) {
+    let day = Number(dmyMatch[1]);
+    let month = Number(dmyMatch[2]);
+    let year = Number(dmyMatch[3]);
+    if (year < 100) year += 2000;
+    if (month > 12 && day <= 12) [day, month] = [month, day];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return str.slice(0, 10);
+}
+
 document.querySelectorAll('form input[type=date]').forEach(x => {
   if (!x.value) x.value = today();
 });
@@ -677,8 +699,8 @@ $('#userForm').onsubmit = async e => {
 };
 
 function buscarPagosUsuarios() {
-  const desde = ($('#userDesde')?.value || '').trim();
-  const hasta = ($('#userHasta')?.value || '').trim();
+  const desde = toIsoDate($('#userDesde')?.value || '');
+  const hasta = toIsoDate($('#userHasta')?.value || '');
   if (desde && hasta && desde > hasta) {
     return notify('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
   }
@@ -694,16 +716,22 @@ function limpiarBusquedaUsuarios() {
 }
 
 function getFilteredUsers() {
-  const desde = userDateFilter.desde;
-  const hasta = userDateFilter.hasta;
+  const desde = toIsoDate(userDateFilter.desde);
+  const hasta = toIsoDate(userDateFilter.hasta);
   if (!desde && !hasta) return db.users;
   return db.users.filter(u => {
-    const f = u.fecha || '';
+    const f = toIsoDate(u.fecha);
+    if (!f) return false;
     if (desde && f < desde) return false;
     if (hasta && f > hasta) return false;
     return true;
   });
 }
+
+['#userDesde', '#userHasta'].forEach(sel => {
+  const el = $(sel);
+  if (el) el.addEventListener('change', buscarPagosUsuarios);
+});
 
 function renderUsuarios() {
   const lista = getFilteredUsers();
@@ -726,7 +754,7 @@ function renderUsuarios() {
   if ($('#listaUsers')) {
     $('#listaUsers').innerHTML = lista.length
       ? lista.map(u => `<tr>
-          <td>${esc(u.fecha)}</td>
+          <td>${esc(toIsoDate(u.fecha))}</td>
           <td>${esc(u.usuario)}</td>
           <td>${esc(u.codigo)}</td>
           <td>${esc(u.periodo)}</td>
@@ -931,8 +959,8 @@ function renderLoans() {
       ? db.loans.map(l => `<tr>
           <td>${esc(l.tipo)}</td>
           <td>${esc(l.persona)}</td>
-          <td>${esc(l.fecha)}</td>
-          <td>${esc(l.vencimiento || '-')}</td>
+          <td>${esc(toIsoDate(l.fecha))}</td>
+          <td>${esc(l.vencimiento ? toIsoDate(l.vencimiento) : '-')}</td>
           <td>${money(l.valor)}</td>
           <td>${money(l.saldo)}</td>
           <td>${esc(l.interes ?? 0)}%</td>
@@ -950,17 +978,54 @@ function renderLoans() {
 
 async function del(arr, id, dbTable) {
   if (!Array.isArray(db[arr])) return;
+
+  // Al eliminar un pago de usuario también se debe retirar el ingreso
+  // que se creó automáticamente en Movimientos; de lo contrario queda
+  // sumando en el saldo de la cuenta y en el cruce de cuentas.
+  const registro = db[arr].find(x => String(x.id) === String(id));
+  let movimientoVinculado = null;
+
+  if (arr === 'users' && registro) {
+    movimientoVinculado = db.mov.find(m =>
+      m.tipo === 'Ingreso' &&
+      m.categoria === 'Pago de usuario' &&
+      toIsoDate(m.fecha) === toIsoDate(registro.fecha) &&
+      Number(m.valor) === Number(registro.valor) &&
+      String(m.cuenta || '') === String(registro.cuenta || '') &&
+      String(m.persona || '').trim() === String(registro.usuario || '').trim() &&
+      String(m.referencia || '') === String(registro.referencia || '') &&
+      String(m.descripcion || '') === ('Pago ' + (registro.periodo || ''))
+    ) || null;
+  }
+
   if (sb && dbTable) {
     const { error } = await sb.from(dbTable).delete().eq('id', id);
     if (error) {
       console.error('Error eliminando registro:', error);
-      return notify('Error al eliminar en Supabase.');
+      return notify('No se pudo eliminar el registro en Supabase.');
     }
   }
+
   db[arr] = db[arr].filter(x => String(x.id) !== String(id));
+
+  if (arr === 'users' && movimientoVinculado) {
+    if (sb) {
+      const { error } = await sb.from('movimientos').delete().eq('id', movimientoVinculado.id);
+      if (error) {
+        console.error('El pago se eliminó, pero no se pudo retirar su movimiento asociado:', error);
+        saveLocal();
+        render();
+        return notify('Pago eliminado. Atención: no se pudo borrar su ingreso asociado en Supabase.');
+      }
+    }
+    db.mov = db.mov.filter(m => String(m.id) !== String(movimientoVinculado.id));
+  }
+
   saveLocal();
   render();
-  notify('Registro eliminado.');
+  notify(arr === 'users' && movimientoVinculado
+    ? 'Pago eliminado y saldo de la cuenta actualizado.'
+    : 'Registro eliminado.');
 }
 
 if ($('#egresoForm')) {
@@ -998,7 +1063,7 @@ function renderEgresos() {
   const todosEgresos = db.mov.filter(m => m.tipo === 'Egreso');
   const mesActual = today().slice(0, 7);
   const totalMes = todosEgresos
-    .filter(m => m.fecha && m.fecha.startsWith(mesActual))
+    .filter(m => toIsoDate(m.fecha).startsWith(mesActual))
     .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
   const totalHistorico = todosEgresos.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
 
@@ -1006,15 +1071,15 @@ function renderEgresos() {
   if ($('#eHistorico')) $('#eHistorico').textContent = money(totalHistorico);
   if ($('#eCantidad')) $('#eCantidad').textContent = String(todosEgresos.length);
 
-  const desde = ($('#egresoDesde')?.value || '').trim();
-  const hasta = ($('#egresoHasta')?.value || '').trim();
+  const desde = toIsoDate($('#egresoDesde')?.value || '');
+  const hasta = toIsoDate($('#egresoHasta')?.value || '');
   const cuenta = ($('#egresoCuenta')?.value || '').trim();
   const categoria = ($('#egresoCategoria')?.value || '').trim();
 
   const filtrados = todosEgresos.filter(m => {
-    const f = m.fecha || '';
-    if (desde && f < desde) return false;
-    if (hasta && f > hasta) return false;
+    const f = toIsoDate(m.fecha);
+    if (desde && (!f || f < desde)) return false;
+    if (hasta && (!f || f > hasta)) return false;
     if (cuenta && m.cuenta !== cuenta) return false;
     if (categoria && m.categoria !== categoria) return false;
     return true;
@@ -1031,7 +1096,7 @@ function renderEgresos() {
   if ($('#listaEgresos')) {
     $('#listaEgresos').innerHTML = filtrados.length
       ? filtrados.map(m => `<tr>
-          <td>${esc(m.fecha)}</td>
+          <td>${esc(toIsoDate(m.fecha))}</td>
           <td>${esc(m.categoria)}</td>
           <td>${esc(m.persona)}</td>
           <td>${esc(m.descripcion)}</td>
@@ -1047,7 +1112,7 @@ function renderEgresos() {
 function render() {
   let b = balances();
   let month = today().slice(0, 7);
-  let ms = db.mov.filter(m => m.fecha && m.fecha.startsWith(month));
+  let ms = db.mov.filter(m => toIsoDate(m.fecha).startsWith(month));
   let inc = ms.filter(m => m.tipo === 'Ingreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
   let out = ms.filter(m => m.tipo === 'Egreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
 
@@ -1062,7 +1127,7 @@ function render() {
 
   $('#ultimos').innerHTML = db.mov.slice(0, 8)
     .map(m => `<tr>
-      <td>${esc(m.fecha)}</td>
+      <td>${esc(toIsoDate(m.fecha))}</td>
       <td>${esc(m.tipo)}</td>
       <td>${esc(m.descripcion || m.categoria)}</td>
       <td>${esc(m.cuenta)}</td>
@@ -1071,7 +1136,7 @@ function render() {
 
   $('#listaMov').innerHTML = db.mov
     .map(m => `<tr>
-      <td>${esc(m.fecha)}</td>
+      <td>${esc(toIsoDate(m.fecha))}</td>
       <td>${esc(m.tipo)}</td>
       <td>${esc(m.categoria)}</td>
       <td>${esc(m.persona)}</td>
@@ -1085,7 +1150,7 @@ function render() {
 
   $('#listaPay').innerHTML = db.pay
     .map(p => `<tr>
-      <td>${esc(p.fecha)}</td>
+      <td>${esc(toIsoDate(p.fecha))}</td>
       <td>${esc(p.trabajador)}</td>
       <td>${esc(p.concepto)}</td>
       <td>${esc(p.periodo)}</td>
@@ -1254,9 +1319,12 @@ if ($('#agregarDineroCuentaForm')) {
 }
 
 function informe() {
-  let a = $('#desde').value;
-  let z = $('#hasta').value;
-  let arr = db.mov.filter(m => (!a || m.fecha >= a) && (!z || m.fecha <= z));
+  let a = toIsoDate($('#desde').value);
+  let z = toIsoDate($('#hasta').value);
+  let arr = db.mov.filter(m => {
+    const f = toIsoDate(m.fecha);
+    return (!a || f >= a) && (!z || f <= z);
+  });
   let i = arr.filter(m => m.tipo === 'Ingreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
   let o = arr.filter(m => m.tipo === 'Egreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
   $('#resultadoInforme').innerHTML = `
@@ -1303,7 +1371,7 @@ function restore(e) {
 function exportCSV() {
   let rows = [
     ['Fecha', 'Tipo', 'Categoría', 'Persona', 'Descripción', 'Cuenta', 'Valor'],
-    ...db.mov.map(m => [m.fecha, m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
+    ...db.mov.map(m => [toIsoDate(m.fecha), m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
   ];
   let csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\n');
   download('movimientos_isp.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
@@ -1345,21 +1413,8 @@ function normalizeImportedDate(val) {
     const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
-
-  const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-  if (dmy) {
-    let day = Number(dmy[1]);
-    let month = Number(dmy[2]);
-    let year = Number(dmy[3]);
-    if (year < 100) year += 2000;
-    if (month > 12 && day <= 12) [day, month] = [month, day];
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    }
-  }
-  return today();
+  const iso = toIsoDate(val);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : today();
 }
 
 function normalizeImportedNumber(val) {
