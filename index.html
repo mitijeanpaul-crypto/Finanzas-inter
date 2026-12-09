@@ -151,11 +151,13 @@ th{background:#f1f5f9;color:#334155}
 
     <div class="panel">
       <h2>Pagos registrados</h2>
-      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por fechas">
+      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por nombre o fechas">
         <label>Desde<input type="date" id="userDesde"></label>
         <label>Hasta<input type="date" id="userHasta"></label>
+        <label>Nombre<input type="text" id="userNombre" placeholder="Nombre del usuario" autocomplete="off"></label>
         <div class="filter-actions">
           <button type="button" class="primary" id="btnBuscarUsuarios" onclick="buscarPagosUsuarios()">Buscar por fechas</button>
+          <button type="button" class="primary" id="btnBuscarNombre" onclick="buscarPagosUsuarios()">Buscar por nombre</button>
           <button type="button" class="btn" id="btnLimpiarUsuarios" onclick="limpiarBusquedaUsuarios()">Limpiar</button>
           <button type="button" class="btn" id="btnExportarUsuarios" onclick="exportarPagosUsuariosExcel()">Exportar a Excel</button>
         </div>
@@ -504,7 +506,7 @@ function createEmptyDb() {
 }
 
 let db = createEmptyDb();
-let userDateFilter = { desde: '', hasta: '', active: false };
+let userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -651,28 +653,41 @@ async function addMove(m) {
   return true;
 }
 
+function normTexto(v) {
+  return String(v ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
 function buscarPagosUsuarios() {
   const desde = toIsoDate($('#userDesde')?.value || '');
   const hasta = toIsoDate($('#userHasta')?.value || '');
   if (desde && hasta && desde > hasta) {
     return notify('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
   }
-  userDateFilter = { desde, hasta, active: Boolean(desde || hasta) };
+  const nombre = ($('#userNombre')?.value || '').trim();
+  userDateFilter = { desde, hasta, nombre, active: Boolean(desde || hasta || nombre) };
   renderUsuarios();
 }
 
 function limpiarBusquedaUsuarios() {
   if ($('#userDesde')) $('#userDesde').value = '';
   if ($('#userHasta')) $('#userHasta').value = '';
-  userDateFilter = { desde: '', hasta: '', active: false };
+  if ($('#userNombre')) $('#userNombre').value = '';
+  userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
   renderUsuarios();
 }
 
 function getFilteredUsers() {
   const desde = toIsoDate(userDateFilter.desde);
   const hasta = toIsoDate(userDateFilter.hasta);
-  if (!desde && !hasta) return db.users;
+  const q = normTexto(userDateFilter.nombre);
+  if (!desde && !hasta && !q) return db.users;
   return db.users.filter(u => {
+    if (q && !normTexto(u.usuario).includes(q)) return false;
+    if (!desde && !hasta) return true;
     const f = toIsoDate(u.fecha);
     if (!f) return false;
     if (desde && f < desde) return false;
@@ -697,6 +712,7 @@ function exportarPagosUsuariosExcel() {
   let nombre = 'pagos_usuarios';
   if (userDateFilter.desde) nombre += '_desde_' + userDateFilter.desde;
   if (userDateFilter.hasta) nombre += '_hasta_' + userDateFilter.hasta;
+  if (userDateFilter.nombre) nombre += '_nombre_' + normTexto(userDateFilter.nombre).replace(/\s+/g, '_');
   XLSX.writeFile(wb, nombre + '.xlsx');
   notify('Exportados ' + lista.length + ' pagos de usuarios a Excel.');
 }
@@ -716,6 +732,10 @@ function renderUsuarios() {
       etiquetaRango = `Pagos desde el ${esc(userDateFilter.desde)}`;
     } else if (userDateFilter.hasta) {
       etiquetaRango = `Pagos hasta el ${esc(userDateFilter.hasta)}`;
+    }
+    if (userDateFilter.nombre) {
+      if (etiquetaRango === 'Mostrando todos los pagos registrados') etiquetaRango = 'Pagos';
+      etiquetaRango += ` con nombre "${esc(userDateFilter.nombre)}"`;
     }
     resumenEl.innerHTML = `
       <span>${etiquetaRango}: <strong>${lista.length} ${lista.length === 1 ? 'pago' : 'pagos'}</strong></span>
@@ -1147,9 +1167,10 @@ function exportCSV() {
 function borrarTodo() {
   if (!confirm('¿Deseas borrar todos los datos locales de este navegador?')) return;
   db = createEmptyDb();
-  userDateFilter = { desde: '', hasta: '', active: false };
+  userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
   if ($('#userDesde')) $('#userDesde').value = '';
   if ($('#userHasta')) $('#userHasta').value = '';
+  if ($('#userNombre')) $('#userNombre').value = '';
   saveLocal();
   render();
   notify('Todos los registros locales han sido borrados.');
@@ -1599,7 +1620,7 @@ function initApp() {
     };
   }
 
-  ['#userDesde', '#userHasta'].forEach(sel => {
+  ['#userDesde', '#userHasta', '#userNombre'].forEach(sel => {
     const el = $(sel);
     if (el) {
       el.addEventListener('change', buscarPagosUsuarios);
@@ -1614,6 +1635,9 @@ function initApp() {
 
   if ($('#btnBuscarUsuarios')) {
     $('#btnBuscarUsuarios').addEventListener('click', buscarPagosUsuarios);
+  }
+  if ($('#btnBuscarNombre')) {
+    $('#btnBuscarNombre').addEventListener('click', buscarPagosUsuarios);
   }
   if ($('#btnLimpiarUsuarios')) {
     $('#btnLimpiarUsuarios').addEventListener('click', limpiarBusquedaUsuarios);
