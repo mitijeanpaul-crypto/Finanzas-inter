@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FINANZAS_INTERSIBUNDOY</title>
+<title>FINANZAS INTERSIBUNDOY TV S.A.S</title>
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -55,7 +55,7 @@ th{background:#f1f5f9;color:#334155}
 <header>
   <div>
     <h1>INTERSIBUNDOY TV S.A.S</h1>
-    <p></p>
+    <p>Ingresos · Egresos · Cuentas · Usuarios · Nómina</p>
   </div>
   <div class="header-actions">
     <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
@@ -138,8 +138,7 @@ th{background:#f1f5f9;color:#334155}
       <form id="userForm">
         <div class="grid">
           <label>Fecha<input name="fecha" type="date" required></label>
-          <label>Usuario / cliente<input name="usuario" id="usuarioPagoInput" required placeholder="Nombre del abonado"></label>
-          <label>Seleccionar cliente Wispro<select id="wisproClienteSelect" onchange="seleccionarClienteWispro(this.value)"><option value="">Primero actualiza clientes en la pestaña Wispro</option></select></label>
+          <label>Usuario / cliente<input name="usuario" required placeholder="Nombre del abonado"></label>
           <label>Identificación / código<input name="codigo" placeholder="Código de cliente"></label>
           <label>Mes o período pagado<input name="periodo" placeholder="Ej. diciembre 2026"></label>
           <label>Valor recibido<input name="valor" type="number" min="1" required></label>
@@ -152,13 +151,13 @@ th{background:#f1f5f9;color:#334155}
 
     <div class="panel">
       <h2>Pagos registrados</h2>
-      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por nombre y fechas">
-        <label>Buscar por nombre<input type="search" id="userNombreBuscar" placeholder="Escribe el nombre del cliente"></label>
+      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por fechas">
         <label>Desde<input type="date" id="userDesde"></label>
         <label>Hasta<input type="date" id="userHasta"></label>
         <div class="filter-actions">
-          <button type="button" class="primary" onclick="buscarPagosUsuarios()">Buscar</button>
-          <button type="button" class="btn" onclick="limpiarBusquedaUsuarios()">Limpiar</button>
+          <button type="button" class="primary" id="btnBuscarUsuarios" onclick="buscarPagosUsuarios()">Buscar por fechas</button>
+          <button type="button" class="btn" id="btnLimpiarUsuarios" onclick="limpiarBusquedaUsuarios()">Limpiar</button>
+          <button type="button" class="btn" id="btnExportarUsuarios" onclick="exportarPagosUsuariosExcel()">Exportar a Excel</button>
         </div>
       </div>
 
@@ -298,21 +297,6 @@ th{background:#f1f5f9;color:#334155}
     </div>
 
     <div class="panel">
-      <h2>Control y movimientos de la cuenta Contactar</h2>
-      <div class="summary-strip" id="resumenContactar">
-        <span>Saldo calculado de Contactar: <strong>$0</strong></span>
-        <span>Ingresos: <strong>$0</strong> · Egresos: <strong>$0</strong></span>
-      </div>
-      <p class="muted">Este detalle muestra los movimientos que afectan el saldo de Contactar. También normaliza variantes como “contactar” o “CONTACTAR” para que no queden separadas como cuentas distintas.</p>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>Fecha</th><th>Tipo</th><th>Persona / concepto</th><th>Referencia</th><th>Valor</th></tr></thead>
-          <tbody id="listaMovContactar"><tr><td colspan="5" class="muted">Sin movimientos en Contactar.</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
       <h2>Agregar dinero a cuenta bancaria</h2>
       <form id="agregarDineroCuentaForm">
         <div class="grid">
@@ -434,81 +418,12 @@ th{background:#f1f5f9;color:#334155}
     </div>
   </section>
 
-
   <section id="wispro" class="hidden">
-    <div class="notice">
-      Conexión segura con Wispro. El API Token permanece en el servidor y nunca se guarda en este navegador.
-      Consulta clientes, facturas y pagos registrados en Wispro.
-    </div>
     <div class="panel">
-      <h2>Conexión con Wispro</h2>
-      <div class="grid" style="margin:12px 0">
-        <label>Cuenta donde se registrarán los recaudos
-          <select id="wisproCuentaDestino">
-            <option value="Bancolombia">Bancolombia</option>
-            <option value="Nequi">Nequi</option>
-            <option value="Contactar">Contactar</option>
-            <option value="Efectivo">Efectivo</option>
-          </select>
-        </label>
-        <label>Sincronizar pagos desde
-          <input id="wisproFechaInicio" type="date">
-        </label>
-        <label>Frecuencia de sincronización
-          <select id="wisproFrecuencia">
-            <option value="60000">Cada 1 minuto</option>
-            <option value="120000" selected>Cada 2 minutos</option>
-            <option value="300000">Cada 5 minutos</option>
-            <option value="600000">Cada 10 minutos</option>
-          </select>
-        </label>
-      </div>
-      <div class="actions">
-        <button type="button" class="primary" onclick="probarWispro()">Probar conexión</button>
-        <button type="button" onclick="cargarClientesWispro()">Actualizar clientes</button>
-        <button type="button" onclick="cargarPagosWispro()">Consultar pagos</button>
-        <button type="button" onclick="cargarFacturasWispro()">Consultar facturas</button>
-        <button type="button" class="primary" onclick="sincronizarPagosWispro()">Sincronizar pagos ahora</button>
-        <button type="button" id="wisproAutoBtn" onclick="alternarAutoWispro()">Activar sincronización automática</button>
-      </div>
-      <p id="wisproEstado" class="muted" style="margin:12px 0 0">Sin consultar. Configura el backend y su API Token para iniciar.</p>
-    </div>
-    <div class="cards">
-      <div class="card"><small>Clientes consultados</small><div class="num" id="wisproTotalClientes">0</div></div>
-      <div class="card"><small>Pagos consultados</small><div class="num" id="wisproTotalPagos">0</div></div>
-      <div class="card"><small>Facturas consultadas</small><div class="num" id="wisproTotalFacturas">0</div></div>
-      <div class="card"><small>Pagos Wispro en Finanzas</small><div class="num" id="wisproTotalImportados">0</div></div>
-      <div class="card"><small>Última sincronización</small><div class="num" id="wisproUltimaSync" style="font-size:15px">Nunca</div></div>
-    </div>
-    <div class="panel">
-      <h2>Buscar cliente en Wispro</h2>
-      <div class="filter-bar">
-        <label>Nombre o documento<input id="wisproBuscar" placeholder="Nombre, cédula o código de cliente"></label>
-        <div class="filter-actions"><button type="button" class="primary" onclick="buscarClienteWispro()">Buscar</button></div>
-      </div>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>Código</th><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Zona</th><th>Acción</th></tr></thead>
-          <tbody id="wisproListaClientes"><tr><td colspan="6" class="muted">Presiona “Actualizar clientes”.</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="panel">
-      <h2>Pagos registrados en Wispro</h2>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>Fecha</th><th>Cliente</th><th>Medio</th><th>Estado</th><th>Valor</th><th>Referencia</th></tr></thead>
-          <tbody id="wisproListaPagos"><tr><td colspan="6" class="muted">Sin consultar.</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="panel">
-      <h2>Facturas de Wispro</h2>
-      <div class="tablewrap">
-        <table>
-          <thead><tr><th>Factura</th><th>Fecha emisión</th><th>Estado</th><th>Concepto</th><th>Valor</th><th>Saldo</th></tr></thead>
-          <tbody id="wisproListaFacturas"><tr><td colspan="6" class="muted">Sin consultar.</td></tr></tbody>
-        </table>
+      <h2>Wispro</h2>
+      <p class="muted">Accede al panel de Wispro para gestionar clientes, planes y facturación del servicio de internet.</p>
+      <div class="filter-actions">
+        <a class="btn primary" href="https://cloud.wispro.co" target="_blank" rel="noopener"><button type="button" class="primary">Abrir Wispro</button></a>
       </div>
     </div>
   </section>
@@ -590,20 +505,30 @@ function createEmptyDb() {
 
 let db = createEmptyDb();
 let userDateFilter = { desde: '', hasta: '', active: false };
-let userNameFilter = '';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-document.querySelectorAll('form input[type=date]').forEach(x => {
-  if (!x.value) x.value = today();
-});
-
-document.querySelectorAll('nav button').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('section').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab));
-  };
-});
+function toIsoDate(val) {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmyMatch) {
+    let day = Number(dmyMatch[1]);
+    let month = Number(dmyMatch[2]);
+    let year = Number(dmyMatch[3]);
+    if (year < 100) year += 2000;
+    if (month > 12 && day <= 12) [day, month] = [month, day];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return str.slice(0, 10);
+}
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -630,11 +555,11 @@ function loadLocalFallback() {
   try {
     const raw = JSON.parse(localStorage.getItem('ispFinanzas') || 'null');
     if (raw && typeof raw === 'object') {
-      db.mov = Array.isArray(raw.mov) ? raw.mov.map(m => ({ ...m, cuenta: normalizeAccount(m.cuenta) })) : [];
-      db.users = Array.isArray(raw.users) ? raw.users.map(u => ({ ...u, cuenta: normalizeAccount(u.cuenta) })) : [];
+      db.mov = Array.isArray(raw.mov) ? raw.mov : [];
+      db.users = Array.isArray(raw.users) ? raw.users : [];
       db.pay = Array.isArray(raw.pay) ? raw.pay : [];
       db.loans = Array.isArray(raw.loans) ? raw.loans : [];
-      db.trans = Array.isArray(raw.trans) ? raw.trans.map(t => ({ ...t, desde: normalizeAccount(t.desde), hacia: normalizeAccount(t.hacia) })) : [];
+      db.trans = Array.isArray(raw.trans) ? raw.trans : [];
       db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, raw.base || {});
       db.bankInfo = Object.assign({ ...defaultBankInfo }, raw.bankInfo || {});
     }
@@ -643,319 +568,6 @@ function loadLocalFallback() {
   }
   render();
 }
-
-
-// ======================== INTEGRACIÓN WISPRO ========================
-// El navegador llama al backend propio. Nunca colocar aquí el API Token de Wispro.
-const WISPRO_PROXY = '/api/wispro';
-let wisproClientes = [];
-let wisproPagos = [];
-let wisproFacturas = [];
-let wisproSyncBusy = false;
-let wisproAutoTimer = null;
-let wisproTotalImportados = 0;
-
-async function wisproFetch(path) {
-  let appKey = sessionStorage.getItem('wisproAppAccessKey') || '';
-  if (!appKey) {
-    appKey = prompt('Ingresa la clave APP_ACCESS_KEY configurada en el servidor:') || '';
-    if (!appKey) throw new Error('No se ingresó la clave de acceso.');
-    sessionStorage.setItem('wisproAppAccessKey', appKey);
-  }
-  const response = await fetch(`${WISPRO_PROXY}${path}`, {
-    method: 'GET',
-    headers: { 'Accept': 'application/json', 'X-App-Key': appKey },
-    credentials: 'same-origin'
-  });
-  let body = {};
-  try { body = await response.json(); } catch (_) {}
-  if (!response.ok || body.ok === false) {
-    throw new Error(body.detail || body.message || `Error HTTP ${response.status}`);
-  }
-  return body;
-}
-
-function setWisproEstado(message, error = false) {
-  const el = $('#wisproEstado');
-  if (el) {
-    el.textContent = message;
-    el.style.color = error ? '#c0392b' : '#16834a';
-  }
-}
-
-function wisproData(body) {
-  // Wispro normalmente responde {status, meta, data}; tolera también arrays directos.
-  if (Array.isArray(body)) return body;
-  if (Array.isArray(body.data)) return body.data;
-  if (body.data && Array.isArray(body.data.data)) return body.data.data;
-  return [];
-}
-
-async function probarWispro() {
-  try {
-    const r = await wisproFetch('/health');
-    setWisproEstado(r.message || 'Backend disponible. Token configurado.');
-    notify('Backend Wispro disponible.');
-  } catch (err) {
-    setWisproEstado('No fue posible conectar: ' + err.message, true);
-    notify('No se pudo conectar con Wispro.');
-  }
-}
-
-async function cargarClientesWispro() {
-  try {
-    setWisproEstado('Consultando clientes en Wispro...');
-    const body = await wisproFetch('/clients?per_page=100');
-    if (body.status && Number(body.status) !== 200) throw new Error(body.message || 'Wispro rechazó la consulta.');
-    wisproClientes = wisproData(body);
-    $('#wisproTotalClientes').textContent = String(body.meta?.pagination?.total_records ?? wisproClientes.length);
-    renderClientesWispro(wisproClientes);
-    llenarSelectClientesWispro();
-    setWisproEstado(`Consulta completada: ${wisproClientes.length} clientes recibidos en esta página.`);
-  } catch (err) {
-    setWisproEstado('Error consultando clientes: ' + err.message, true);
-    notify('Error al consultar clientes de Wispro.');
-  }
-}
-
-function renderClientesWispro(lista) {
-  const tbody = $('#wisproListaClientes');
-  if (!tbody) return;
-  tbody.innerHTML = lista.length ? lista.map(c => `
-    <tr>
-      <td>${esc(c.custom_id || c.public_id || '')}</td>
-      <td>${esc(c.name || '')}</td>
-      <td>${esc(c.national_identification_number || c.taxpayer_identification_number || '')}</td>
-      <td>${esc(c.phone_mobile || c.phone || '')}</td>
-      <td>${esc(c.zone_name || '')}</td>
-      <td><button type="button" class="btn" onclick="usarClienteWispro('${esc(c.id || '')}')">Usar en pago</button></td>
-    </tr>`).join('') : '<tr><td colspan="6" class="muted">No se encontraron clientes.</td></tr>';
-}
-
-function llenarSelectClientesWispro() {
-  const select = $('#wisproClienteSelect');
-  if (!select) return;
-  select.innerHTML = '<option value="">Seleccionar cliente (opcional)</option>' +
-    wisproClientes.map(c => `<option value="${esc(c.id || '')}">${esc(c.name || 'Sin nombre')} · ${esc(c.custom_id || c.public_id || c.national_identification_number || '')}</option>`).join('');
-}
-
-function usarClienteWispro(id) {
-  const c = wisproClientes.find(x => String(x.id) === String(id));
-  if (!c) return;
-  if ($('#usuarioPagoInput')) $('#usuarioPagoInput').value = c.name || '';
-  const codigo = c.custom_id || c.public_id || c.national_identification_number || '';
-  const codigoInput = $('#userForm input[name="codigo"]');
-  if (codigoInput) codigoInput.value = codigo;
-  const select = $('#wisproClienteSelect');
-  if (select) select.value = c.id || '';
-  notify('Cliente cargado en el formulario de pago. Verifica el valor y el período.');
-  document.querySelector('nav button[data-tab="usuarios"]')?.click();
-}
-
-function seleccionarClienteWispro(id) {
-  if (id) usarClienteWispro(id);
-}
-
-async function buscarClienteWispro() {
-  const termino = ($('#wisproBuscar')?.value || '').trim();
-  if (!termino) return renderClientesWispro(wisproClientes);
-  try {
-    setWisproEstado(`Buscando “${termino}” en Wispro...`);
-    const body = await wisproFetch(`/clients?per_page=100&name_unaccent_cont=${encodeURIComponent(termino)}`);
-    if (body.status && Number(body.status) !== 200) throw new Error(body.message || 'Wispro rechazó la búsqueda.');
-    const encontrados = wisproData(body);
-    renderClientesWispro(encontrados);
-    setWisproEstado(`Búsqueda completada: ${encontrados.length} coincidencias para “${termino}”.`);
-  } catch (err) {
-    const q = normKey(termino);
-    const filtrados = wisproClientes.filter(c =>
-      normKey([c.name, c.custom_id, c.public_id, c.national_identification_number, c.phone_mobile].join(' ')).includes(q)
-    );
-    renderClientesWispro(filtrados);
-    setWisproEstado('No se pudo buscar en el servidor; se muestran coincidencias de los clientes cargados. ' + err.message, true);
-  }
-}
-
-async function cargarPagosWispro() {
-  try {
-    setWisproEstado('Consultando pagos en Wispro...');
-    const body = await wisproFetch('/payments?per_page=100');
-    if (body.status && Number(body.status) !== 200) throw new Error(body.message || 'Wispro rechazó la consulta.');
-    wisproPagos = wisproData(body);
-    $('#wisproTotalPagos').textContent = String(body.meta?.pagination?.total_records ?? wisproPagos.length);
-    $('#wisproListaPagos').innerHTML = wisproPagos.length ? wisproPagos.map(p => `
-      <tr>
-        <td>${esc((p.payment_date || p.created_at || '').slice(0,10))}</td>
-        <td>${esc(p.client_name || '')}</td>
-        <td>${esc(p.transaction_kind || '')}</td>
-        <td>${esc(p.state || '')}</td>
-        <td>${money(p.amount)}</td>
-        <td>${esc(p.id || '')}</td>
-      </tr>`).join('') : '<tr><td colspan="6" class="muted">Wispro no devolvió pagos en esta página.</td></tr>';
-    setWisproEstado(`Consulta de pagos completada: ${wisproPagos.length} registros recibidos.`);
-  } catch (err) {
-    setWisproEstado('Error consultando pagos: ' + err.message, true);
-    notify('Error al consultar pagos de Wispro.');
-  }
-}
-
-async function cargarFacturasWispro() {
-  try {
-    setWisproEstado('Consultando facturas en Wispro...');
-    const body = await wisproFetch('/invoices?per_page=100');
-    if (body.status && Number(body.status) !== 200) throw new Error(body.message || 'Wispro rechazó la consulta.');
-    wisproFacturas = wisproData(body);
-    $('#wisproTotalFacturas').textContent = String(body.meta?.pagination?.total_records ?? wisproFacturas.length);
-    $('#wisproListaFacturas').innerHTML = wisproFacturas.length ? wisproFacturas.map(f => `
-      <tr>
-        <td>${esc(f.invoice_number || f.id || '')}</td>
-        <td>${esc((f.issued_at || '').slice(0,10))}</td>
-        <td>${esc(f.state || '')}</td>
-        <td>${esc(f.concept || '')}</td>
-        <td>${money(f.amount)}</td>
-        <td>${money(f.balance)}</td>
-      </tr>`).join('') : '<tr><td colspan="6" class="muted">Wispro no devolvió facturas en esta página.</td></tr>';
-    setWisproEstado(`Consulta de facturas completada: ${wisproFacturas.length} registros recibidos.`);
-  } catch (err) {
-    setWisproEstado('Error consultando facturas: ' + err.message, true);
-    notify('Error al consultar facturas de Wispro.');
-  }
-}
-
-function obtenerCuentaWispro() {
-  return $('#wisproCuentaDestino')?.value || 'Bancolombia';
-}
-
-function estadoPagoWispro(p) {
-  const raw = String(p.state || p.status || p.payment_state || '').toLowerCase().trim();
-  const rechazados = ['pending', 'pendiente', 'cancelled', 'canceled', 'anulado', 'rechazado', 'rejected', 'failed', 'fallido', 'void', 'voided'];
-  return !rechazados.includes(raw);
-}
-
-function fechaPagoWispro(p) {
-  const raw = p.payment_date || p.paid_at || p.created_at || p.date || '';
-  if (!raw) return today();
-  const d = String(raw).slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today();
-}
-
-function valorPagoWispro(p) {
-  // El monto del endpoint de pagos de Wispro es el importe efectivamente registrado.
-  const n = Number(p.amount ?? p.value ?? p.total ?? 0);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function idPagoWispro(p) {
-  return String(p.id || p.public_id || p.payment_id || p.transaction_id || '').trim();
-}
-
-async function obtenerTodosPagosWispro() {
-  const todos = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const body = await wisproFetch(`/payments?page=${page}&per_page=100`);
-    if (body.status && Number(body.status) !== 200) throw new Error(body.message || 'Wispro rechazó la consulta.');
-    todos.push(...wisproData(body));
-    totalPages = Number(body.meta?.pagination?.total_pages || 1);
-    page += 1;
-    if (page > 200) throw new Error('Se alcanzó el límite de seguridad de paginación (20.000 pagos).');
-  } while (page <= totalPages);
-  return todos;
-}
-
-async function sincronizarPagosWispro(silencioso = false) {
-  if (wisproSyncBusy) return;
-  if (!sb) {
-    setWisproEstado('Para sincronizar automáticamente debes conectar Finanzas con Supabase. No se importaron pagos.', true);
-    return;
-  }
-  wisproSyncBusy = true;
-  try {
-    if (!silencioso) setWisproEstado('Descargando todos los pagos de Wispro y verificando duplicados...');
-    const pagos = await obtenerTodosPagosWispro();
-    wisproPagos = pagos;
-    const cuenta = obtenerCuentaWispro();
-    const fechaInicio = $('#wisproFechaInicio')?.value || today();
-    localStorage.setItem('wisproFechaInicio', fechaInicio);
-    let importados = 0, omitidos = 0;
-
-    for (const pago of pagos) {
-      const externalId = idPagoWispro(pago);
-      const valor = valorPagoWispro(pago);
-      const fecha = fechaPagoWispro(pago);
-      if (fecha < fechaInicio || !externalId || valor <= 0 || !estadoPagoWispro(pago)) { omitidos++; continue; }
-
-      const cliente = pago.client_name || pago.customer_name || pago.name || 'Cliente Wispro';
-      const codigo = pago.client_custom_id || pago.custom_id || pago.client_public_id || pago.client_id || '';
-      const medio = pago.transaction_kind || pago.payment_method || pago.method || 'Wispro';
-      const referencia = pago.reference || pago.transaction_id || externalId;
-      const descripcion = `Pago sincronizado desde Wispro | Medio: ${medio} | ID: ${externalId}`;
-
-      const userRow = {
-        fecha, usuario: cliente, codigo: String(codigo), periodo: 'Pago Wispro', cuenta,
-        valor, wispro_payment_id: externalId, origen: 'Wispro',
-        wispro_cliente_id: String(pago.client_id || ''), wispro_referencia: String(referencia), wispro_medio: String(medio)
-      };
-      const moveRow = {
-        tipo: 'Ingreso', fecha, valor, cuenta, categoria: 'Recaudo Internet', persona: cliente,
-        referencia: String(referencia), descripcion, wispro_payment_id: externalId, origen: 'Wispro'
-      };
-
-      const { error: userError } = await sb.from('pagos_usuarios').upsert(userRow, { onConflict: 'wispro_payment_id', ignoreDuplicates: true });
-      if (userError) throw new Error('No se pudo guardar el pago ' + externalId + ': ' + userError.message);
-      const { error: moveError } = await sb.from('movimientos').upsert(moveRow, { onConflict: 'wispro_payment_id', ignoreDuplicates: true });
-      if (moveError) throw new Error('El pago ' + externalId + ' quedó en pagos de usuarios, pero falló su movimiento: ' + moveError.message);
-      importados++;
-    }
-
-    await loadInitialDb();
-    const { count: totalEnFinanzas, error: countError } = await sb.from('pagos_usuarios').select('wispro_payment_id', { count: 'exact', head: true }).not('wispro_payment_id', 'is', null);
-    wisproTotalImportados = countError ? 0 : (totalEnFinanzas || 0);
-    if ($('#wisproTotalImportados')) $('#wisproTotalImportados').textContent = String(wisproTotalImportados);
-    if ($('#wisproUltimaSync')) $('#wisproUltimaSync').textContent = new Date().toLocaleString('es-CO');
-    if ($('#wisproTotalPagos')) $('#wisproTotalPagos').textContent = String(pagos.length);
-    $('#wisproListaPagos').innerHTML = pagos.slice(0, 100).map(p => `
-      <tr><td>${esc(fechaPagoWispro(p))}</td><td>${esc(p.client_name || p.customer_name || p.client?.name || '')}</td>
-      <td>${esc(p.transaction_kind || p.payment_method || '')}</td><td>${esc(p.state || p.status || 'Registrado')}</td>
-      <td>${money(valorPagoWispro(p))}</td><td>${esc(idPagoWispro(p))}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No hay pagos en Wispro.</td></tr>';
-    setWisproEstado(`Sincronización terminada. Revisados: ${pagos.length}. Registros válidos procesados: ${importados}. Omitidos por estado, valor o falta de ID: ${omitidos}. Total de pagos de Wispro guardados en Finanzas: ${wisproTotalImportados}. Los identificadores únicos impiden duplicar pagos.`);
-    if (!silencioso) notify(`Sincronización de Wispro finalizada. Registros válidos revisados: ${importados}.`);
-  } catch (err) {
-    setWisproEstado('Error sincronizando pagos: ' + err.message, true);
-    if (!silencioso) notify('No se completó la sincronización de pagos.');
-  } finally {
-    wisproSyncBusy = false;
-  }
-}
-
-function configurarAutoWispro() {
-  if (wisproAutoTimer) clearInterval(wisproAutoTimer);
-  wisproAutoTimer = null;
-  const enabled = localStorage.getItem('wisproAutoSyncEnabled') === 'true';
-  const btn = $('#wisproAutoBtn');
-  if (btn) btn.textContent = enabled ? 'Desactivar sincronización automática' : 'Activar sincronización automática';
-  if (!enabled) return;
-  const run = () => {
-    if (document.visibilityState === 'visible') sincronizarPagosWispro(true);
-  };
-  run();
-  const ms = Number($('#wisproFrecuencia')?.value || 120000);
-  wisproAutoTimer = setInterval(run, ms);
-}
-
-function alternarAutoWispro() {
-  const enabled = localStorage.getItem('wisproAutoSyncEnabled') === 'true';
-  localStorage.setItem('wisproAutoSyncEnabled', enabled ? 'false' : 'true');
-  configurarAutoWispro();
-  notify(enabled ? 'Sincronización automática desactivada.' : 'Sincronización automática activada mientras Finanzas esté abierta.');
-}
-
-$('#wisproFrecuencia')?.addEventListener('change', configurarAutoWispro);
-if ($('#wisproFechaInicio')) $('#wisproFechaInicio').value = localStorage.getItem('wisproFechaInicio') || today();
-$('#wisproFechaInicio')?.addEventListener('change', () => localStorage.setItem('wisproFechaInicio', $('#wisproFechaInicio').value || today()));
-
-// ====================== FIN INTEGRACIÓN WISPRO ======================
 
 async function loadInitialDb() {
   if (!sb) {
@@ -975,11 +587,11 @@ async function loadInitialDb() {
     const firstError = [mRes, uRes, pRes, lRes, tRes, cRes].find(r => r && r.error);
     if (firstError) throw firstError.error;
 
-    db.mov = Array.isArray(mRes.data) ? mRes.data.map(m => ({ ...m, cuenta: normalizeAccount(m.cuenta) })) : [];
-    db.users = Array.isArray(uRes.data) ? uRes.data.map(u => ({ ...u, cuenta: normalizeAccount(u.cuenta) })) : [];
+    db.mov = Array.isArray(mRes.data) ? mRes.data : [];
+    db.users = Array.isArray(uRes.data) ? uRes.data : [];
     db.pay = Array.isArray(pRes.data) ? pRes.data : [];
     db.loans = Array.isArray(lRes.data) ? lRes.data : [];
-    db.trans = Array.isArray(tRes.data) ? tRes.data.map(t => ({ ...t, desde: normalizeAccount(t.desde), hacia: normalizeAccount(t.hacia) })) : [];
+    db.trans = Array.isArray(tRes.data) ? tRes.data : [];
 
     if (cRes.data) {
       db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, cRes.data.base || {});
@@ -1007,22 +619,20 @@ function balances() {
   ensureAccounts();
   let x = { ...db.base };
   db.mov.forEach(m => {
-    const cuenta = normalizeAccount(m.cuenta);
-    if (typeof x[cuenta] !== 'number') x[cuenta] = 0;
-    x[cuenta] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
+    if (typeof x[m.cuenta] !== 'number') x[m.cuenta] = 0;
+    x[m.cuenta] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
   });
   db.trans.forEach(t => {
-    const desde = normalizeAccount(t.desde), hacia = normalizeAccount(t.hacia);
-    if (typeof x[desde] !== 'number') x[desde] = 0;
-    if (typeof x[hacia] !== 'number') x[hacia] = 0;
-    x[desde] -= Number(t.valor || 0);
-    x[hacia] += Number(t.valor || 0);
+    if (typeof x[t.desde] !== 'number') x[t.desde] = 0;
+    if (typeof x[t.hacia] !== 'number') x[t.hacia] = 0;
+    x[t.desde] -= Number(t.valor || 0);
+    x[t.hacia] += Number(t.valor || 0);
   });
   return x;
 }
 
 async function addMove(m) {
-  const localRecord = { ...m, cuenta: normalizeAccount(m.cuenta), id: m.id || uid() };
+  const localRecord = { ...m, id: m.id || uid() };
   if (sb) {
     const payload = { ...localRecord };
     delete payload.id;
@@ -1041,88 +651,58 @@ async function addMove(m) {
   return true;
 }
 
-$('#movForm').onsubmit = async e => {
-  e.preventDefault();
-  let m = Object.fromEntries(new FormData(e.target));
-  m.valor = Number(m.valor);
-  if (!Number.isFinite(m.valor) || m.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
-  const ok = await addMove(m);
-  if (!ok) return;
-  e.target.reset();
-  e.target.fecha.value = today();
-  notify('Movimiento guardado correctamente.');
-};
-
-$('#userForm').onsubmit = async e => {
-  e.preventDefault();
-  let u = Object.fromEntries(new FormData(e.target));
-  u.valor = Number(u.valor);
-  if (!Number.isFinite(u.valor) || u.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
-
-  const localUser = { ...u, id: uid() };
-  if (sb) {
-    const payload = { ...localUser };
-    delete payload.id;
-    const { data, error } = await sb.from('pagos_usuarios').insert([payload]).select().single();
-    if (error) {
-      console.error('Error registrando pago de usuario:', error);
-      return notify('Error al registrar pago de usuario en Supabase.');
-    }
-    db.users.unshift(data || localUser);
-  } else {
-    db.users.unshift(localUser);
-  }
-
-  await addMove({
-    tipo: 'Ingreso',
-    fecha: u.fecha,
-    valor: u.valor,
-    cuenta: u.cuenta,
-    categoria: 'Pago de usuario',
-    persona: u.usuario,
-    referencia: u.referencia,
-    descripcion: 'Pago ' + (u.periodo || '')
-  });
-
-  e.target.reset();
-  e.target.fecha.value = today();
-  notify('Pago de usuario registrado.');
-};
-
 function buscarPagosUsuarios() {
-  const desde = ($('#userDesde')?.value || '').trim();
-  const hasta = ($('#userHasta')?.value || '').trim();
+  const desde = toIsoDate($('#userDesde')?.value || '');
+  const hasta = toIsoDate($('#userHasta')?.value || '');
   if (desde && hasta && desde > hasta) {
     return notify('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
   }
   userDateFilter = { desde, hasta, active: Boolean(desde || hasta) };
-  userNameFilter = normKey($('#userNombreBuscar')?.value || '');
   renderUsuarios();
 }
-
-$('#userNombreBuscar')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscarPagosUsuarios(); } });
 
 function limpiarBusquedaUsuarios() {
   if ($('#userDesde')) $('#userDesde').value = '';
   if ($('#userHasta')) $('#userHasta').value = '';
-  if ($('#userNombreBuscar')) $('#userNombreBuscar').value = '';
   userDateFilter = { desde: '', hasta: '', active: false };
-  userNameFilter = '';
   renderUsuarios();
 }
 
 function getFilteredUsers() {
-  const desde = userDateFilter.desde;
-  const hasta = userDateFilter.hasta;
+  const desde = toIsoDate(userDateFilter.desde);
+  const hasta = toIsoDate(userDateFilter.hasta);
+  if (!desde && !hasta) return db.users;
   return db.users.filter(u => {
-    const f = u.fecha || '';
-    const nombre = normKey(`${u.usuario || ''} ${u.codigo || ''}`);
+    const f = toIsoDate(u.fecha);
+    if (!f) return false;
     if (desde && f < desde) return false;
     if (hasta && f > hasta) return false;
-    if (userNameFilter && !nombre.includes(userNameFilter)) return false;
     return true;
   });
 }
+
+function exportarPagosUsuariosExcel() {
+  if (typeof XLSX === 'undefined') return notify('No se pudo cargar la librería de Excel.');
+  const lista = getFilteredUsers();
+  if (!lista.length) return notify('No hay pagos de usuarios para exportar.');
+  const filas = lista.map(u => ({
+    'Fecha': toIsoDate(u.fecha), 'Usuario': u.usuario || '', 'Código': u.codigo || '',
+    'Período': u.periodo || '', 'Medio': u.cuenta || '', 'Valor': Number(u.valor) || 0
+  }));
+  filas.push({ 'Fecha': '', 'Usuario': 'TOTAL', 'Código': '', 'Período': '', 'Medio': '', 'Valor': filas.reduce((a, f) => a + f['Valor'], 0) });
+  const ws = XLSX.utils.json_to_sheet(filas);
+  ws['!cols'] = [{wch:12},{wch:30},{wch:12},{wch:16},{wch:16},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Pagos de usuarios');
+  let nombre = 'pagos_usuarios';
+  if (userDateFilter.desde) nombre += '_desde_' + userDateFilter.desde;
+  if (userDateFilter.hasta) nombre += '_hasta_' + userDateFilter.hasta;
+  XLSX.writeFile(wb, nombre + '.xlsx');
+  notify('Exportados ' + lista.length + ' pagos de usuarios a Excel.');
+}
+window.exportarPagosUsuariosExcel = exportarPagosUsuariosExcel;
+window.buscarPagosUsuarios = buscarPagosUsuarios;
+window.limpiarBusquedaUsuarios = limpiarBusquedaUsuarios;
 
 function renderUsuarios() {
   const lista = getFilteredUsers();
@@ -1130,7 +710,6 @@ function renderUsuarios() {
   const resumenEl = $('#resumenBusquedaUsuarios');
   if (resumenEl) {
     let etiquetaRango = 'Mostrando todos los pagos registrados';
-    if (userNameFilter) etiquetaRango = `Coincidencias para “${esc($('#userNombreBuscar')?.value || '')}”`;
     if (userDateFilter.desde && userDateFilter.hasta) {
       etiquetaRango = `Pagos del ${esc(userDateFilter.desde)} al ${esc(userDateFilter.hasta)}`;
     } else if (userDateFilter.desde) {
@@ -1146,7 +725,7 @@ function renderUsuarios() {
   if ($('#listaUsers')) {
     $('#listaUsers').innerHTML = lista.length
       ? lista.map(u => `<tr>
-          <td>${esc(u.fecha)}</td>
+          <td>${esc(toIsoDate(u.fecha))}</td>
           <td>${esc(u.usuario)}</td>
           <td>${esc(u.codigo)}</td>
           <td>${esc(u.periodo)}</td>
@@ -1157,42 +736,6 @@ function renderUsuarios() {
       : `<tr><td colspan="7" class="muted">No se encontraron pagos de usuarios para el criterio seleccionado.</td></tr>`;
   }
 }
-
-$('#payForm').onsubmit = async e => {
-  e.preventDefault();
-  let p = Object.fromEntries(new FormData(e.target));
-  p.valor = Number(p.valor);
-  if (!Number.isFinite(p.valor) || p.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
-
-  const localPay = { ...p, id: uid() };
-  if (sb) {
-    const payload = { ...localPay };
-    delete payload.id;
-    const { data, error } = await sb.from('nomina').insert([payload]).select().single();
-    if (error) {
-      console.error('Error registrando nómina:', error);
-      return notify('Error al registrar nómina en Supabase.');
-    }
-    db.pay.unshift(data || localPay);
-  } else {
-    db.pay.unshift(localPay);
-  }
-
-  await addMove({
-    tipo: 'Egreso',
-    fecha: p.fecha,
-    valor: p.valor,
-    cuenta: p.cuenta,
-    categoria: 'Nómina',
-    persona: p.trabajador,
-    referencia: '',
-    descripcion: (p.concepto || '') + (p.periodo ? ' - ' + p.periodo : '')
-  });
-
-  e.target.reset();
-  e.target.fecha.value = today();
-  notify('Pago de nómina registrado.');
-};
 
 async function saveConfig() {
   ensureAccounts();
@@ -1213,82 +756,6 @@ async function saveConfig() {
   render();
   return true;
 }
-
-$('#saldoForm').onsubmit = async e => {
-  e.preventDefault();
-  let f = new FormData(e.target);
-  db.base = {
-    Bancolombia: Number(f.get('Bancolombia') || 0),
-    Nequi: Number(f.get('Nequi') || 0),
-    Contactar: Number(f.get('Contactar') || 0),
-    Efectivo: Number(f.get('Efectivo') || 0)
-  };
-  const ok = await saveConfig();
-  if (ok) notify('Saldos iniciales guardados.');
-};
-
-$('#transferForm').onsubmit = async e => {
-  e.preventDefault();
-  let t = Object.fromEntries(new FormData(e.target));
-  t.desde = normalizeAccount(t.desde);
-  t.hacia = normalizeAccount(t.hacia);
-  t.valor = Number(t.valor);
-  if (!Number.isFinite(t.valor) || t.valor <= 0) return notify('Ingresa un valor mayor a 0.');
-  if (t.desde === t.hacia) return notify('Selecciona cuentas diferentes.');
-  if (balances()[t.desde] < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
-
-  const localTrans = { ...t, id: uid() };
-  if (sb) {
-    const payload = { ...localTrans };
-    delete payload.id;
-    const { data, error } = await sb.from('traslados').insert([payload]).select().single();
-    if (error) {
-      console.error('Error registrando traslado:', error);
-      return notify('Error al registrar traslado en Supabase.');
-    }
-    db.trans.unshift(data || localTrans);
-  } else {
-    db.trans.unshift(localTrans);
-  }
-
-  saveLocal();
-  render();
-  e.target.reset();
-  e.target.fecha.value = today();
-  notify('Traslado registrado.');
-};
-
-$('#loanForm').onsubmit = async e => {
-  e.preventDefault();
-  let l = Object.fromEntries(new FormData(e.target));
-  l.valor = Number(l.valor);
-  l.saldo = l.valor;
-  l.interes = Number(l.interes) || 0;
-  l.vencimiento = l.vencimiento || null;
-  l.estado = 'Activo';
-  l.abonos = [];
-  l.id = uid();
-
-  if (sb) {
-    const payload = { ...l };
-    delete payload.id;
-    const { data, error } = await sb.from('prestamos').insert([payload]).select().single();
-    if (error) {
-      console.error('Error registrando préstamo:', error);
-      return notify('Error al registrar préstamo en Supabase.');
-    }
-    db.loans.unshift(data || l);
-  } else {
-    db.loans.unshift(l);
-  }
-
-  saveLocal();
-  render();
-  e.target.reset();
-  e.target.fecha.value = today();
-  e.target.interes.value = 0;
-  notify('Préstamo registrado.');
-};
 
 async function abonarPrestamo(id) {
   let l = db.loans.find(x => String(x.id) === String(id));
@@ -1353,8 +820,8 @@ function renderLoans() {
       ? db.loans.map(l => `<tr>
           <td>${esc(l.tipo)}</td>
           <td>${esc(l.persona)}</td>
-          <td>${esc(l.fecha)}</td>
-          <td>${esc(l.vencimiento || '-')}</td>
+          <td>${esc(toIsoDate(l.fecha))}</td>
+          <td>${esc(l.vencimiento ? toIsoDate(l.vencimiento) : '-')}</td>
           <td>${money(l.valor)}</td>
           <td>${money(l.saldo)}</td>
           <td>${esc(l.interes ?? 0)}%</td>
@@ -1372,12 +839,6 @@ function renderLoans() {
 
 async function del(arr, id, dbTable) {
   if (!Array.isArray(db[arr])) return;
-  const registro = db[arr].find(x => String(x.id) === String(id));
-  if (arr === 'mov' && registro) {
-    const cuenta = normalizeAccount(registro.cuenta);
-    const detalle = cuenta === 'Contactar' ? '\n\nATENCIÓN: este movimiento afecta el saldo de la cuenta Contactar.' : '';
-    if (!confirm(`¿Seguro que deseas eliminar este movimiento de ${cuenta} por ${money(registro.valor)}?${detalle} Esta acción también lo elimina de Supabase y reducirá el saldo calculado.`)) return;
-  }
   if (sb && dbTable) {
     const { error } = await sb.from(dbTable).delete().eq('id', id);
     if (error) {
@@ -1389,29 +850,6 @@ async function del(arr, id, dbTable) {
   saveLocal();
   render();
   notify('Registro eliminado.');
-}
-
-if ($('#egresoForm')) {
-  $('#egresoForm').onsubmit = async e => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target));
-    const valor = Number(data.valor);
-    if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
-    const ok = await addMove({
-      tipo: 'Egreso',
-      fecha: data.fecha || today(),
-      valor,
-      cuenta: data.cuenta || 'Bancolombia',
-      categoria: data.categoria || 'Otro',
-      persona: data.persona || '',
-      referencia: data.referencia || '',
-      descripcion: data.descripcion || ('Egreso - ' + (data.categoria || 'Otro'))
-    });
-    if (!ok) return;
-    e.target.reset();
-    e.target.fecha.value = today();
-    notify('Egreso registrado correctamente.');
-  };
 }
 
 function limpiarFiltrosEgresos() {
@@ -1426,7 +864,7 @@ function renderEgresos() {
   const todosEgresos = db.mov.filter(m => m.tipo === 'Egreso');
   const mesActual = today().slice(0, 7);
   const totalMes = todosEgresos
-    .filter(m => m.fecha && m.fecha.startsWith(mesActual))
+    .filter(m => toIsoDate(m.fecha).startsWith(mesActual))
     .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
   const totalHistorico = todosEgresos.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
 
@@ -1434,15 +872,15 @@ function renderEgresos() {
   if ($('#eHistorico')) $('#eHistorico').textContent = money(totalHistorico);
   if ($('#eCantidad')) $('#eCantidad').textContent = String(todosEgresos.length);
 
-  const desde = ($('#egresoDesde')?.value || '').trim();
-  const hasta = ($('#egresoHasta')?.value || '').trim();
+  const desde = toIsoDate($('#egresoDesde')?.value || '');
+  const hasta = toIsoDate($('#egresoHasta')?.value || '');
   const cuenta = ($('#egresoCuenta')?.value || '').trim();
   const categoria = ($('#egresoCategoria')?.value || '').trim();
 
   const filtrados = todosEgresos.filter(m => {
-    const f = m.fecha || '';
-    if (desde && f < desde) return false;
-    if (hasta && f > hasta) return false;
+    const f = toIsoDate(m.fecha);
+    if (desde && (!f || f < desde)) return false;
+    if (hasta && (!f || f > hasta)) return false;
     if (cuenta && m.cuenta !== cuenta) return false;
     if (categoria && m.categoria !== categoria) return false;
     return true;
@@ -1459,7 +897,7 @@ function renderEgresos() {
   if ($('#listaEgresos')) {
     $('#listaEgresos').innerHTML = filtrados.length
       ? filtrados.map(m => `<tr>
-          <td>${esc(m.fecha)}</td>
+          <td>${esc(toIsoDate(m.fecha))}</td>
           <td>${esc(m.categoria)}</td>
           <td>${esc(m.persona)}</td>
           <td>${esc(m.descripcion)}</td>
@@ -1475,7 +913,7 @@ function renderEgresos() {
 function render() {
   let b = balances();
   let month = today().slice(0, 7);
-  let ms = db.mov.filter(m => m.fecha && m.fecha.startsWith(month));
+  let ms = db.mov.filter(m => toIsoDate(m.fecha).startsWith(month));
   let inc = ms.filter(m => m.tipo === 'Ingreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
   let out = ms.filter(m => m.tipo === 'Egreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
 
@@ -1490,7 +928,7 @@ function render() {
 
   $('#ultimos').innerHTML = db.mov.slice(0, 8)
     .map(m => `<tr>
-      <td>${esc(m.fecha)}</td>
+      <td>${esc(toIsoDate(m.fecha))}</td>
       <td>${esc(m.tipo)}</td>
       <td>${esc(m.descripcion || m.categoria)}</td>
       <td>${esc(m.cuenta)}</td>
@@ -1499,7 +937,7 @@ function render() {
 
   $('#listaMov').innerHTML = db.mov
     .map(m => `<tr>
-      <td>${esc(m.fecha)}</td>
+      <td>${esc(toIsoDate(m.fecha))}</td>
       <td>${esc(m.tipo)}</td>
       <td>${esc(m.categoria)}</td>
       <td>${esc(m.persona)}</td>
@@ -1513,7 +951,7 @@ function render() {
 
   $('#listaPay').innerHTML = db.pay
     .map(p => `<tr>
-      <td>${esc(p.fecha)}</td>
+      <td>${esc(toIsoDate(p.fecha))}</td>
       <td>${esc(p.trabajador)}</td>
       <td>${esc(p.concepto)}</td>
       <td>${esc(p.periodo)}</td>
@@ -1629,25 +1067,6 @@ function renderBankInfo() {
   if ($('#saldoCardBancolombia')) $('#saldoCardBancolombia').textContent = money(b.Bancolombia || 0);
   if ($('#saldoCardContactar')) $('#saldoCardContactar').textContent = money(b.Contactar || 0);
 
-  const movContactar = db.mov.filter(m => normalizeAccount(m.cuenta) === 'Contactar');
-  const ingContactar = movContactar.filter(m => m.tipo === 'Ingreso').reduce((sum, m) => sum + Number(m.valor || 0), 0);
-  const egrContactar = movContactar.filter(m => m.tipo === 'Egreso').reduce((sum, m) => sum + Number(m.valor || 0), 0);
-  const transContactarRecibidos = db.trans.filter(t => normalizeAccount(t.hacia) === 'Contactar').reduce((sum, t) => sum + Number(t.valor || 0), 0);
-  const transContactarEnviados = db.trans.filter(t => normalizeAccount(t.desde) === 'Contactar').reduce((sum, t) => sum + Number(t.valor || 0), 0);
-  if ($('#resumenContactar')) $('#resumenContactar').innerHTML = `
-    <span>Saldo calculado de Contactar: <strong class="green">${money(b.Contactar || 0)}</strong></span>
-    <span>Ingresos: <strong>${money(ingContactar)}</strong> · Egresos: <strong>${money(egrContactar)}</strong></span>
-    <span>Traslados recibidos: <strong>${money(transContactarRecibidos)}</strong> · Enviados: <strong>${money(transContactarEnviados)}</strong></span>`;
-  if ($('#listaMovContactar')) {
-    const ledger = [
-      ...movContactar.map(m => ({ fecha:m.fecha, tipo:m.tipo, persona:m.persona || m.descripcion || m.categoria, referencia:m.referencia, valor:m.valor, orden:m.created_at || m.fecha })),
-      ...db.trans.filter(t => normalizeAccount(t.hacia) === 'Contactar' || normalizeAccount(t.desde) === 'Contactar').map(t => ({ fecha:t.fecha, tipo:normalizeAccount(t.hacia) === 'Contactar' ? 'Traslado recibido' : 'Traslado enviado', persona:`${t.desde} → ${t.hacia}`, referencia:t.referencia, valor:t.valor, orden:t.created_at || t.fecha }))
-    ].sort((a,b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-    $('#listaMovContactar').innerHTML = ledger.length ? ledger.map(m => `<tr>
-      <td>${esc(m.fecha)}</td><td>${esc(m.tipo)}</td><td>${esc(m.persona || '')}</td><td>${esc(m.referencia || '')}</td><td class="${String(m.tipo).includes('enviado') || m.tipo === 'Egreso' ? 'red' : 'green'}">${money(m.valor)}</td>
-    </tr>`).join('') : '<tr><td colspan="5" class="muted">No hay movimientos ni traslados registrados en Contactar.</td></tr>';
-  }
-
   const bankMap = getBankRows();
   if ($('#cardNequiResumen')) $('#cardNequiResumen').textContent = bankMap.nequi.resumen;
   if ($('#cardBancolombiaResumen')) $('#cardBancolombiaResumen').textContent = bankMap.bancolombia.resumen;
@@ -1666,44 +1085,13 @@ function renderBankInfo() {
   }
 }
 
-if ($('#bankInfoForm')) {
-  $('#bankInfoForm').onsubmit = async e => {
-    e.preventDefault();
-    db.bankInfo = Object.assign({ ...defaultBankInfo }, db.bankInfo, Object.fromEntries(new FormData(e.target)));
-    const ok = await saveConfig();
-    if (ok) notify('Cuentas bancarias guardadas.');
-  };
-}
-
-if ($('#agregarDineroCuentaForm')) {
-  $('#agregarDineroCuentaForm').onsubmit = async e => {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target));
-    const valor = Number(data.valor);
-    if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
-    const cuenta = data.cuenta || 'Nequi';
-    const ok = await addMove({
-      tipo: 'Ingreso',
-      fecha: data.fecha || today(),
-      valor,
-      cuenta,
-      categoria: data.categoria || 'Ingreso de caja / recaudo',
-      persona: data.persona || '',
-      referencia: data.referencia || '',
-      descripcion: data.descripcion || ('Ingreso directo a ' + cuenta)
-    });
-    if (!ok) return;
-    e.target.reset();
-    e.target.fecha.value = today();
-    if ($('#cuentaDepositoSelect')) $('#cuentaDepositoSelect').value = cuenta;
-    notify('Dinero agregado a ' + cuenta + ' por ' + money(valor) + '.');
-  };
-}
-
 function informe() {
-  let a = $('#desde').value;
-  let z = $('#hasta').value;
-  let arr = db.mov.filter(m => (!a || m.fecha >= a) && (!z || m.fecha <= z));
+  let a = toIsoDate($('#desde').value);
+  let z = toIsoDate($('#hasta').value);
+  let arr = db.mov.filter(m => {
+    const f = toIsoDate(m.fecha);
+    return (!a || f >= a) && (!z || f <= z);
+  });
   let i = arr.filter(m => m.tipo === 'Ingreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
   let o = arr.filter(m => m.tipo === 'Egreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
   $('#resultadoInforme').innerHTML = `
@@ -1750,7 +1138,7 @@ function restore(e) {
 function exportCSV() {
   let rows = [
     ['Fecha', 'Tipo', 'Categoría', 'Persona', 'Descripción', 'Cuenta', 'Valor'],
-    ...db.mov.map(m => [m.fecha, m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
+    ...db.mov.map(m => [toIsoDate(m.fecha), m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
   ];
   let csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\n');
   download('movimientos_isp.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
@@ -1792,21 +1180,8 @@ function normalizeImportedDate(val) {
     const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
   }
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
-
-  const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
-  if (dmy) {
-    let day = Number(dmy[1]);
-    let month = Number(dmy[2]);
-    let year = Number(dmy[3]);
-    if (year < 100) year += 2000;
-    if (month > 12 && day <= 12) [day, month] = [month, day];
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    }
-  }
-  return today();
+  const iso = toIsoDate(val);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : today();
 }
 
 function normalizeImportedNumber(val) {
@@ -1985,9 +1360,273 @@ async function handleExcelImport(event) {
   }
 }
 
-loadInitialDb().then(() => {
-  if (localStorage.getItem('wisproAutoSyncEnabled') === 'true') configurarAutoWispro();
-});
+function initApp() {
+  document.querySelectorAll('form input[type=date]').forEach(x => {
+    if (!x.value) x.value = today();
+  });
+
+  document.querySelectorAll('nav button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+      document.querySelectorAll('section').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab));
+    };
+  });
+
+  if ($('#movForm')) {
+    $('#movForm').onsubmit = async e => {
+      e.preventDefault();
+      let m = Object.fromEntries(new FormData(e.target));
+      m.valor = Number(m.valor);
+      if (!Number.isFinite(m.valor) || m.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+      const ok = await addMove(m);
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Movimiento guardado correctamente.');
+    };
+  }
+
+  if ($('#userForm')) {
+    $('#userForm').onsubmit = async e => {
+      e.preventDefault();
+      let u = Object.fromEntries(new FormData(e.target));
+      u.valor = Number(u.valor);
+      if (!Number.isFinite(u.valor) || u.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+      const localUser = { ...u, id: uid() };
+      if (sb) {
+        const payload = { ...localUser };
+        delete payload.id;
+        const { data, error } = await sb.from('pagos_usuarios').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando pago de usuario:', error);
+          return notify('Error al registrar pago de usuario en Supabase.');
+        }
+        db.users.unshift(data || localUser);
+      } else {
+        db.users.unshift(localUser);
+      }
+
+      await addMove({
+        tipo: 'Ingreso',
+        fecha: u.fecha,
+        valor: u.valor,
+        cuenta: u.cuenta,
+        categoria: 'Pago de usuario',
+        persona: u.usuario,
+        referencia: u.referencia,
+        descripcion: 'Pago ' + (u.periodo || '')
+      });
+
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Pago de usuario registrado.');
+    };
+  }
+
+  if ($('#payForm')) {
+    $('#payForm').onsubmit = async e => {
+      e.preventDefault();
+      let p = Object.fromEntries(new FormData(e.target));
+      p.valor = Number(p.valor);
+      if (!Number.isFinite(p.valor) || p.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+      const localPay = { ...p, id: uid() };
+      if (sb) {
+        const payload = { ...localPay };
+        delete payload.id;
+        const { data, error } = await sb.from('nomina').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando nómina:', error);
+          return notify('Error al registrar nómina en Supabase.');
+        }
+        db.pay.unshift(data || localPay);
+      } else {
+        db.pay.unshift(localPay);
+      }
+
+      await addMove({
+        tipo: 'Egreso',
+        fecha: p.fecha,
+        valor: p.valor,
+        cuenta: p.cuenta,
+        categoria: 'Nómina',
+        persona: p.trabajador,
+        referencia: '',
+        descripcion: (p.concepto || '') + (p.periodo ? ' - ' + p.periodo : '')
+      });
+
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Pago de nómina registrado.');
+    };
+  }
+
+  if ($('#saldoForm')) {
+    $('#saldoForm').onsubmit = async e => {
+      e.preventDefault();
+      let f = new FormData(e.target);
+      db.base = {
+        Bancolombia: Number(f.get('Bancolombia') || 0),
+        Nequi: Number(f.get('Nequi') || 0),
+        Contactar: Number(f.get('Contactar') || 0),
+        Efectivo: Number(f.get('Efectivo') || 0)
+      };
+      const ok = await saveConfig();
+      if (ok) notify('Saldos iniciales guardados.');
+    };
+  }
+
+  if ($('#transferForm')) {
+    $('#transferForm').onsubmit = async e => {
+      e.preventDefault();
+      let t = Object.fromEntries(new FormData(e.target));
+      t.valor = Number(t.valor);
+      if (!Number.isFinite(t.valor) || t.valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      if (t.desde === t.hacia) return notify('Selecciona cuentas diferentes.');
+      if (balances()[t.desde] < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
+
+      const localTrans = { ...t, id: uid() };
+      if (sb) {
+        const payload = { ...localTrans };
+        delete payload.id;
+        const { data, error } = await sb.from('traslados').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando traslado:', error);
+          return notify('Error al registrar traslado en Supabase.');
+        }
+        db.trans.unshift(data || localTrans);
+      } else {
+        db.trans.unshift(localTrans);
+      }
+
+      saveLocal();
+      render();
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Traslado registrado.');
+    };
+  }
+
+  if ($('#loanForm')) {
+    $('#loanForm').onsubmit = async e => {
+      e.preventDefault();
+      let l = Object.fromEntries(new FormData(e.target));
+      l.valor = Number(l.valor);
+      l.saldo = l.valor;
+      l.interes = Number(l.interes) || 0;
+      l.vencimiento = l.vencimiento || null;
+      l.estado = 'Activo';
+      l.abonos = [];
+      l.id = uid();
+
+      if (sb) {
+        const payload = { ...l };
+        delete payload.id;
+        const { data, error } = await sb.from('prestamos').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando préstamo:', error);
+          return notify('Error al registrar préstamo en Supabase.');
+        }
+        db.loans.unshift(data || l);
+      } else {
+        db.loans.unshift(l);
+      }
+
+      saveLocal();
+      render();
+      e.target.reset();
+      e.target.fecha.value = today();
+      e.target.interes.value = 0;
+      notify('Préstamo registrado.');
+    };
+  }
+
+  if ($('#egresoForm')) {
+    $('#egresoForm').onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const valor = Number(data.valor);
+      if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      const ok = await addMove({
+        tipo: 'Egreso',
+        fecha: data.fecha || today(),
+        valor,
+        cuenta: data.cuenta || 'Bancolombia',
+        categoria: data.categoria || 'Otro',
+        persona: data.persona || '',
+        referencia: data.referencia || '',
+        descripcion: data.descripcion || ('Egreso - ' + (data.categoria || 'Otro'))
+      });
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Egreso registrado correctamente.');
+    };
+  }
+
+  if ($('#bankInfoForm')) {
+    $('#bankInfoForm').onsubmit = async e => {
+      e.preventDefault();
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, db.bankInfo, Object.fromEntries(new FormData(e.target)));
+      const ok = await saveConfig();
+      if (ok) notify('Cuentas bancarias guardadas.');
+    };
+  }
+
+  if ($('#agregarDineroCuentaForm')) {
+    $('#agregarDineroCuentaForm').onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const valor = Number(data.valor);
+      if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      const cuenta = data.cuenta || 'Nequi';
+      const ok = await addMove({
+        tipo: 'Ingreso',
+        fecha: data.fecha || today(),
+        valor,
+        cuenta,
+        categoria: data.categoria || 'Ingreso de caja / recaudo',
+        persona: data.persona || '',
+        referencia: data.referencia || '',
+        descripcion: data.descripcion || ('Ingreso directo a ' + cuenta)
+      });
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      if ($('#cuentaDepositoSelect')) $('#cuentaDepositoSelect').value = cuenta;
+      notify('Dinero agregado a ' + cuenta + ' por ' + money(valor) + '.');
+    };
+  }
+
+  ['#userDesde', '#userHasta'].forEach(sel => {
+    const el = $(sel);
+    if (el) {
+      el.addEventListener('change', buscarPagosUsuarios);
+      el.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          buscarPagosUsuarios();
+        }
+      });
+    }
+  });
+
+  if ($('#btnBuscarUsuarios')) {
+    $('#btnBuscarUsuarios').addEventListener('click', buscarPagosUsuarios);
+  }
+  if ($('#btnLimpiarUsuarios')) {
+    $('#btnLimpiarUsuarios').addEventListener('click', limpiarBusquedaUsuarios);
+  }
+
+  loadInitialDb();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
 </script>
 </body>
 </html>
