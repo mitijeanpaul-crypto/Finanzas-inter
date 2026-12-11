@@ -60,6 +60,7 @@ th{background:#f1f5f9;color:#334155}
   <div class="header-actions">
     <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
     <button type="button" onclick="exportCSV()">Exportar movimientos CSV</button>
+    <button type="button" class="danger" onclick="limpiarTodosLosDatos()">Eliminar todos los datos</button>
     <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleExcelImport(event)" hidden>
   </div>
 </header>
@@ -617,6 +618,57 @@ async function loadInitialDb() {
   }
 }
 
+let limpiezaEnCurso = false;
+
+// Borra los registros del sistema tanto en Supabase como en el almacenamiento local.
+async function limpiarTodosLosDatos() {
+  if (limpiezaEnCurso) return;
+
+  const confirmado = window.confirm(
+    'ATENCIÓN: esta acción eliminará permanentemente todos los movimientos, pagos, nómina, préstamos, traslados y la configuración bancaria, tanto en Supabase como en este navegador. ¿Deseas continuar?'
+  );
+  if (!confirmado) return;
+
+  const frase = window.prompt('Para confirmar, escribe exactamente: ELIMINAR TODO');
+  if (frase !== 'ELIMINAR TODO') {
+    notify('Operación cancelada. No se eliminaron los datos.');
+    return;
+  }
+
+  limpiezaEnCurso = true;
+  try {
+    if (sb) {
+      const operaciones = await Promise.all([
+        sb.from('movimientos').delete().not('id', 'is', null),
+        sb.from('pagos_usuarios').delete().not('id', 'is', null),
+        sb.from('nomina').delete().not('id', 'is', null),
+        sb.from('prestamos').delete().not('id', 'is', null),
+        sb.from('traslados').delete().not('id', 'is', null),
+        sb.from('config_finanzas').delete().eq('id', 'default')
+      ]);
+
+      const error = operaciones.find(r => r && r.error);
+      if (error) {
+        console.error('Error eliminando datos de Supabase:', error.error);
+        notify('Supabase no permitió completar la eliminación. Revisa permisos y políticas RLS; los datos locales se conservaron.');
+        return;
+      }
+    }
+
+    localStorage.removeItem('ispFinanzas');
+    db = createEmptyDb();
+    render();
+    notify(sb
+      ? 'Todos los datos locales y de Supabase fueron eliminados.'
+      : 'Datos locales eliminados. Supabase no está conectado, por lo que no se modificó la nube.');
+  } catch (err) {
+    console.error('Error durante la eliminación:', err);
+    notify('No se pudo completar la eliminación. Revisa la conexión y los permisos de Supabase.');
+  } finally {
+    limpiezaEnCurso = false;
+  }
+}
+
 function ensureAccounts() {
   const accs = ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'];
   db.base = db.base || {};
@@ -865,8 +917,38 @@ function renderLoans() {
   }
 }
 
+// Encuentra el ingreso que se creó automáticamente al registrar un pago de usuario.
+// Se compara por los datos del pago para mantener compatibilidad con registros antiguos.
+function buscarMovimientoDePagoUsuario(pago) {
+  if (!pago) return null;
+  const fecha = toIsoDate(pago.fecha);
+  const valor = Number(pago.valor) || 0;
+  const cuenta = normTexto(pago.cuenta);
+  const persona = normTexto(pago.usuario);
+  const periodo = normTexto(pago.periodo);
+  return db.mov.find(m =>
+    m.tipo === 'Ingreso' &&
+    normTexto(m.categoria) === 'pago de usuario' &&
+    toIsoDate(m.fecha) === fecha &&
+    (Number(m.valor) || 0) === valor &&
+    normTexto(m.cuenta) === cuenta &&
+    normTexto(m.persona) === persona &&
+    (!periodo || normTexto(m.descripcion).includes(periodo))
+  ) || null;
+}
+
 async function del(arr, id, dbTable) {
   if (!Array.isArray(db[arr])) return;
+
+  const esPagoUsuario = arr === 'users' && dbTable === 'pagos_usuarios';
+  const pago = esPagoUsuario
+    ? db.users.find(x => String(x.id) === String(id))
+    : null;
+  const movimientoRelacionado = esPagoUsuario
+    ? buscarMovimientoDePagoUsuario(pago)
+    : null;
+
+  // Primero elimina el pago principal. Si falla, no modifica los datos locales.
   if (sb && dbTable) {
     const { error } = await sb.from(dbTable).delete().eq('id', id);
     if (error) {
@@ -874,10 +956,28 @@ async function del(arr, id, dbTable) {
       return notify('Error al eliminar en Supabase.');
     }
   }
+
   db[arr] = db[arr].filter(x => String(x.id) !== String(id));
+
+  // El ingreso asociado también debe desaparecer para actualizar resumen y saldo del medio de pago.
+  if (esPagoUsuario && movimientoRelacionado) {
+    if (sb) {
+      const { error } = await sb.from('movimientos').delete().eq('id', movimientoRelacionado.id);
+      if (error) {
+        console.error('El pago fue eliminado, pero no se pudo eliminar su ingreso asociado:', error);
+        saveLocal();
+        render();
+        return notify('El pago se eliminó, pero no se pudo borrar el ingreso asociado en Supabase. Revisa permisos/RLS de movimientos.');
+      }
+    }
+    db.mov = db.mov.filter(m => String(m.id) !== String(movimientoRelacionado.id));
+  }
+
   saveLocal();
   render();
-  notify('Registro eliminado.');
+  notify(esPagoUsuario
+    ? (movimientoRelacionado ? 'Pago eliminado del registro, resumen y medio de pago.' : 'Pago eliminado. No se encontró un ingreso asociado para retirar del resumen.')
+    : 'Registro eliminado.');
 }
 
 function limpiarFiltrosEgresos() {
