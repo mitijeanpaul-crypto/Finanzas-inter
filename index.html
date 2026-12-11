@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FINANZAS-INTERSIBUNDOY TV S.A.S</title>
+<title>INTER-SIBUNDOY</title>
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -370,7 +370,14 @@ th{background:#f1f5f9;color:#334155}
     </div>
 
     <div class="panel">
-      <h2>Historial de egresos</h2>
+      <div class="header-actions" style="justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0">Historial de egresos</h2>
+        <div class="actions">
+          <button type="button" class="primary" onclick="abrirImportarEgresos()">Importar egresos desde Excel</button>
+          <input type="file" id="excelEgresosInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleImportEgresos(event)" hidden>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin:0 0 12px">Importa archivos Excel o CSV. Se registrarán únicamente filas como egresos; las columnas reconocidas son Fecha, Valor, Cuenta, Categoría, Persona/Proveedor, Referencia y Descripción.</p>
       <div class="filter-bar" aria-label="Filtrar egresos">
         <label>Desde<input type="date" id="egresoDesde" onchange="renderEgresos()"></label>
         <label>Hasta<input type="date" id="egresoHasta" onchange="renderEgresos()"></label>
@@ -404,6 +411,7 @@ th{background:#f1f5f9;color:#334155}
         </div>
       </div>
 
+      <div id="resumenImportacionEgresos"></div>
       <div class="summary-strip" id="resumenFiltroEgresos">
         <span>Egresos filtrados: <strong>0</strong></span>
         <span>Total filtrado: <strong class="red">$0</strong></span>
@@ -1378,6 +1386,104 @@ async function handleExcelImport(event) {
     notify('Error al procesar o guardar el archivo Excel/CSV.');
   } finally {
     event.target.value = '';
+  }
+}
+
+
+function abrirImportarEgresos() {
+  const input = $('#excelEgresosInput');
+  if (!input) return notify('No se encontró el selector de archivos de egresos.');
+  input.value = '';
+  input.click();
+}
+
+async function handleImportEgresos(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    event.target.value = '';
+    return notify('No se pudo cargar la librería de Excel.');
+  }
+
+  try {
+    notify('Leyendo archivo de egresos...');
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+    const batch = [];
+    let skipped = 0;
+
+    for (const sheetName of workbook.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+      for (const row of rows) {
+        const rowMap = {};
+        Object.entries(row).forEach(([key, value]) => {
+          const normalized = normKey(key);
+          if (normalized && !(normalized in rowMap)) rowMap[normalized] = value;
+        });
+        if (Object.values(rowMap).every(value => String(value ?? '').trim() === '')) continue;
+
+        const value = normalizeImportedNumber(pickField(rowMap, [
+          'valor', 'valor cop', 'monto', 'total', 'egreso', 'valor egreso'
+        ]));
+        if (!Number.isFinite(value) || value <= 0) {
+          skipped++;
+          continue;
+        }
+
+        const category = String(pickField(rowMap, [
+          'categoria', 'rubro', 'concepto', 'tipo de gasto'
+        ]) || 'Otro').trim();
+        batch.push({
+          tipo: 'Egreso',
+          fecha: normalizeImportedDate(pickField(rowMap, ['fecha', 'dia'])),
+          valor: value,
+          cuenta: normalizeAccount(pickField(rowMap, ['cuenta', 'medio', 'banco'])),
+          categoria: category,
+          persona: String(pickField(rowMap, [
+            'persona', 'proveedor', 'beneficiario', 'trabajador', 'tercero'
+          ]) || '').trim(),
+          referencia: String(pickField(rowMap, [
+            'referencia', 'comprobante', 'factura', 'numero de factura'
+          ]) || '').trim(),
+          descripcion: String(pickField(rowMap, [
+            'descripcion', 'detalle', 'observacion', 'observaciones'
+          ]) || category).trim()
+        });
+      }
+    }
+
+    if (!batch.length) {
+      return notify('No se encontraron egresos válidos. Verifica que el Excel tenga columnas de fecha y valor.');
+    }
+
+    if (sb) {
+      const { error } = await sb.from('movimientos').insert(batch);
+      if (error) throw error;
+      await loadInitialDb();
+    } else {
+      db.mov.unshift(...batch.map(item => ({ ...item, id: uid() })));
+      saveLocal();
+      render();
+    }
+
+    const summary = $('#resumenImportacionEgresos');
+    if (summary) {
+      summary.innerHTML = `
+        <div class="import-summary">
+          <strong>Importación de egresos completada (${esc(file.name)}):</strong>
+          <ul>
+            <li>Egresos importados: <strong>${batch.length}</strong></li>
+            <li>Filas omitidas por valor inválido: <strong>${skipped}</strong></li>
+            <li>Total importado: <strong>${money(batch.reduce((sum, item) => sum + item.valor, 0))}</strong></li>
+          </ul>
+        </div>`;
+    }
+    notify(`Se importaron ${batch.length} egreso(s) correctamente.`);
+  } catch (error) {
+    console.error('Error importando egresos:', error);
+    notify('No se pudieron importar los egresos. Revisa el formato del archivo y la conexión.');
+  } finally {
+    if (event?.target) event.target.value = '';
   }
 }
 
