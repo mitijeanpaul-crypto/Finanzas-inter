@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>INTER-SIBUNDOY</title>
+<title>FINANZAS INTERSIBUNDOY TV S.A.S</title>
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -811,11 +811,81 @@ function renderUsuarios() {
           <td>${esc(u.periodo)}</td>
           <td>${esc(u.cuenta)}</td>
           <td>${money(u.valor)}</td>
-          <td><button class="danger" onclick="del('users','${u.id}','pagos_usuarios')">Eliminar</button></td>
+          <td><div class="actions"><button class="btn" type="button" onclick="editarPagoUsuario('${u.id}')">Editar</button><button class="danger" type="button" onclick="del('users','${u.id}','pagos_usuarios')">Eliminar</button></div></td>
         </tr>`).join('')
       : `<tr><td colspan="7" class="muted">No se encontraron pagos de usuarios para el criterio seleccionado.</td></tr>`;
   }
 }
+
+// Permite editar cada pago y sincroniza también el ingreso asociado en movimientos.
+async function editarPagoUsuario(id) {
+  const pago = db.users.find(x => String(x.id) === String(id));
+  if (!pago) return notify('No se encontró el pago seleccionado.');
+
+  const pedir = (etiqueta, actual) => window.prompt(etiqueta, actual ?? '');
+  const fecha = pedir('Fecha del pago (AAAA-MM-DD):', toIsoDate(pago.fecha));
+  if (fecha === null) return;
+  const usuario = pedir('Nombre del usuario / cliente:', pago.usuario);
+  if (usuario === null) return;
+  const codigo = pedir('Código del cliente:', pago.codigo);
+  if (codigo === null) return;
+  const periodo = pedir('Mes o período pagado:', pago.periodo);
+  if (periodo === null) return;
+  const valorTexto = pedir('Valor recibido:', pago.valor);
+  if (valorTexto === null) return;
+  const valor = Number(String(valorTexto).replace(/[$,\s]/g, ''));
+  if (!Number.isFinite(valor) || valor <= 0) return notify('El valor debe ser un número mayor a cero.');
+  const cuentaActual = ['Bancolombia','Nequi','Contactar','Efectivo'].includes(pago.cuenta) ? pago.cuenta : 'Efectivo';
+  const cuenta = pedir('Medio de pago (Bancolombia, Nequi, Contactar o Efectivo):', cuentaActual);
+  if (cuenta === null) return;
+  const cuentaValida = ['Bancolombia','Nequi','Contactar','Efectivo'].find(x => normTexto(x) === normTexto(cuenta));
+  if (!cuentaValida) return notify('Medio no válido. Usa Bancolombia, Nequi, Contactar o Efectivo.');
+  const referencia = pedir('Referencia / número de transacción:', pago.referencia);
+  if (referencia === null) return;
+
+  const actualizado = {
+    ...pago, fecha: toIsoDate(fecha), usuario: usuario.trim(), codigo: codigo.trim(),
+    periodo: periodo.trim(), valor, cuenta: cuentaValida, referencia: referencia.trim()
+  };
+  if (!actualizado.fecha || !actualizado.usuario) return notify('La fecha y el nombre del cliente son obligatorios.');
+
+  const movimiento = buscarMovimientoDePagoUsuario(pago);
+  if (sb && movimiento) {
+    const { error } = await sb.from('movimientos').update({
+      fecha: actualizado.fecha, valor: actualizado.valor, cuenta: actualizado.cuenta,
+      persona: actualizado.usuario, referencia: actualizado.referencia,
+      descripcion: 'Pago ' + (actualizado.periodo || '')
+    }).eq('id', movimiento.id);
+    if (error) {
+      console.error('Error actualizando el ingreso asociado:', error);
+      return notify('No se pudo actualizar el ingreso asociado en Resumen. No se modificó el pago.');
+    }
+  }
+  if (sb) {
+    const payload = { ...actualizado };
+    delete payload.id;
+    const { error } = await sb.from('pagos_usuarios').update(payload).eq('id', id);
+    if (error) {
+      console.error('Error actualizando pago de usuario:', error);
+      return notify('No se pudo actualizar el pago en Supabase.');
+    }
+  }
+
+  const i = db.users.findIndex(x => String(x.id) === String(id));
+  if (i >= 0) db.users[i] = actualizado;
+  if (movimiento) {
+    const j = db.mov.findIndex(x => String(x.id) === String(movimiento.id));
+    if (j >= 0) db.mov[j] = {
+      ...db.mov[j], fecha: actualizado.fecha, valor: actualizado.valor,
+      cuenta: actualizado.cuenta, persona: actualizado.usuario,
+      referencia: actualizado.referencia, descripcion: 'Pago ' + (actualizado.periodo || '')
+    };
+  }
+  saveLocal();
+  render();
+  notify(movimiento ? 'Pago actualizado en el registro, resumen y medio de pago.' : 'Pago actualizado. No se encontró un ingreso asociado en Resumen.');
+}
+window.editarPagoUsuario = editarPagoUsuario;
 
 async function saveConfig() {
   ensureAccounts();
