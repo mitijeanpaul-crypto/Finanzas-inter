@@ -1128,6 +1128,68 @@ async function del(arr, id, dbTable) {
     : 'Registro eliminado.');
 }
 
+// Edita los datos del egreso y sincroniza el cambio con Supabase.
+async function editarEgreso(id) {
+  const movimiento = db.mov.find(m => String(m.id) === String(id) && m.tipo === 'Egreso');
+  if (!movimiento) return notify('No se encontró el egreso seleccionado.');
+
+  const pedir = (etiqueta, actual) => window.prompt(etiqueta, actual ?? '');
+  const fecha = pedir('Fecha del egreso (AAAA-MM-DD):', toIsoDate(movimiento.fecha));
+  if (fecha === null) return;
+  const valorTexto = pedir('Valor del egreso:', movimiento.valor);
+  if (valorTexto === null) return;
+  const valor = Number(String(valorTexto).replace(/[$,.\s]/g, ''));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isFinite(valor) || valor <= 0) {
+    return notify('Verifica la fecha y el valor. Deben ser válidos y el valor mayor que cero.');
+  }
+  const cuenta = pedir('Medio de pago (Efectivo, Bancolombia, Nequi o Contactar):', movimiento.cuenta || 'Efectivo');
+  if (cuenta === null) return;
+  const categoria = pedir('Categoría del egreso:', movimiento.categoria);
+  if (categoria === null) return;
+  const persona = pedir('Persona / proveedor:', movimiento.persona || '');
+  if (persona === null) return;
+  const referencia = pedir('Referencia:', movimiento.referencia || '');
+  if (referencia === null) return;
+  const descripcion = pedir('Descripción del egreso:', movimiento.descripcion || '');
+  if (descripcion === null) return;
+
+  const cuentasValidas = ['Efectivo', 'Bancolombia', 'Nequi', 'Contactar'];
+  if (!cuentasValidas.includes(cuenta.trim())) return notify('Selecciona un medio de pago válido.');
+  const actualizado = {
+    ...movimiento,
+    fecha,
+    valor,
+    cuenta: cuenta.trim(),
+    categoria: categoria.trim(),
+    persona: persona.trim(),
+    referencia: referencia.trim(),
+    descripcion: descripcion.trim()
+  };
+
+  if (sb) {
+    const { error } = await sb.from('movimientos').update({
+      fecha: actualizado.fecha,
+      valor: actualizado.valor,
+      cuenta: actualizado.cuenta,
+      categoria: actualizado.categoria,
+      persona: actualizado.persona,
+      referencia: actualizado.referencia,
+      descripcion: actualizado.descripcion
+    }).eq('id', id);
+    if (error) {
+      console.error('Error actualizando egreso en Supabase:', error);
+      return notify('No se pudo actualizar el egreso en Supabase.');
+    }
+  }
+
+  const index = db.mov.findIndex(m => String(m.id) === String(id));
+  if (index >= 0) db.mov[index] = actualizado;
+  saveLocal();
+  render();
+  notify('Egreso actualizado. Se actualizaron también el resumen y el saldo del medio de pago.');
+}
+window.editarEgreso = editarEgreso;
+
 function limpiarFiltrosEgresos() {
   if ($('#egresoDesde')) $('#egresoDesde').value = '';
   if ($('#egresoHasta')) $('#egresoHasta').value = '';
@@ -1180,7 +1242,7 @@ function renderEgresos() {
           <td>${esc(m.referencia)}</td>
           <td>${esc(m.cuenta)}</td>
           <td class="red">${money(m.valor)}</td>
-          <td><button class="danger" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></td>
+          <td><div class="actions"><button class="btn" type="button" onclick="editarEgreso('${m.id}')">Editar</button><button class="danger" type="button" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></div></td>
         </tr>`).join('')
       : `<tr><td colspan="8" class="muted">No hay egresos registrados con los filtros actuales.</td></tr>`;
   }
