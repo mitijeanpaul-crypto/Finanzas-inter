@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FINANZAS-INTERSIBUNDOY</title>
+<title>FINANZAS INTERSIBUNDOY TV S.A.S</title>
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -101,6 +101,32 @@ th{background:#f1f5f9;color:#334155}
         </table>
       </div>
     </div>
+    <div class="panel">
+      <h2>Consulta de movimientos por fechas y medio de pago</h2>
+      <p class="muted">Consulta los ingresos y egresos registrados en cada cuenta, seleccionando un rango de fechas y el medio de pago.</p>
+      <button type="button" class="primary" id="btnAbrirConsultaMedios" onclick="abrirConsultaMovimientosMedios()">Consultar movimientos por fechas</button>
+      <div id="consultaMovimientosMedios" class="hidden" style="margin-top:16px">
+        <div class="grid" style="align-items:end">
+          <label>Desde<input type="date" id="histIngresosDesde"></label>
+          <label>Hasta<input type="date" id="histIngresosHasta"></label>
+          <label>Medio de pago<select id="histIngresosCuenta"><option value="">Todos los medios</option><option>Efectivo</option><option>Bancolombia</option><option>Nequi</option><option>Contactar</option></select></label>
+          <label>Tipo de movimiento<select id="histIngresosTipo"><option value="">Ingresos y egresos</option><option>Ingreso</option><option>Egreso</option></select></label>
+        </div>
+        <div class="filter-actions" style="margin-top:12px">
+          <button type="button" class="primary" onclick="renderHistorialIngresosPorMedio()">Buscar movimientos</button>
+          <button type="button" onclick="limpiarFiltroHistorialIngresos()">Limpiar filtros</button>
+          <button type="button" onclick="cerrarConsultaMovimientosMedios()">Cerrar consulta</button>
+        </div>
+        <div class="grid" id="resumenIngresosMedios" style="margin:12px 0"></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Persona</th><th>Descripción</th><th>Medio de pago</th><th>Valor</th></tr></thead>
+            <tbody id="tablaHistorialIngresosMedios"><tr><td colspan="7" class="muted">Selecciona las fechas y presiona Buscar movimientos.</td></tr></tbody>
+            <tfoot id="pieHistorialIngresosMedios"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section id="movimientos" class="hidden">
@@ -131,6 +157,7 @@ th{background:#f1f5f9;color:#334155}
         </table>
       </div>
     </div>
+
   </section>
 
   <section id="usuarios" class="hidden">
@@ -1159,6 +1186,76 @@ function renderEgresos() {
   }
 }
 
+function abrirConsultaMovimientosMedios() {
+  const panel = $('#consultaMovimientosMedios');
+  if (panel) panel.classList.remove('hidden');
+  const boton = $('#btnAbrirConsultaMedios');
+  if (boton) boton.textContent = 'Consulta de movimientos abierta';
+}
+
+function cerrarConsultaMovimientosMedios() {
+  const panel = $('#consultaMovimientosMedios');
+  if (panel) panel.classList.add('hidden');
+  const boton = $('#btnAbrirConsultaMedios');
+  if (boton) boton.textContent = 'Consultar movimientos por fechas';
+}
+
+function renderHistorialIngresosPorMedio() {
+  const desde = toIsoDate($('#histIngresosDesde')?.value || '');
+  const hasta = toIsoDate($('#histIngresosHasta')?.value || '');
+  const cuenta = $('#histIngresosCuenta')?.value || '';
+  const tipo = $('#histIngresosTipo')?.value || '';
+  const filtrados = (db.mov || []).filter(m => {
+    const fecha = toIsoDate(m.fecha);
+    if (!fecha || (desde && fecha < desde) || (hasta && fecha > hasta)) return false;
+    if (cuenta && (m.cuenta || '') !== cuenta) return false;
+    if (tipo && m.tipo !== tipo) return false;
+    return true;
+  }).sort((a,b) => toIsoDate(b.fecha).localeCompare(toIsoDate(a.fecha)));
+
+  const cuentas = ['Efectivo', 'Bancolombia', 'Nequi', 'Contactar'];
+  const resumenPorCuenta = Object.fromEntries(cuentas.map(c => [c, {ingresos:0, egresos:0}]));
+  let totalIngresos = 0, totalEgresos = 0;
+  filtrados.forEach(m => {
+    const valor = Number(m.valor) || 0;
+    if (m.tipo === 'Ingreso') totalIngresos += valor;
+    if (m.tipo === 'Egreso') totalEgresos += valor;
+    if (resumenPorCuenta[m.cuenta]) {
+      if (m.tipo === 'Ingreso') resumenPorCuenta[m.cuenta].ingresos += valor;
+      if (m.tipo === 'Egreso') resumenPorCuenta[m.cuenta].egresos += valor;
+    }
+  });
+  const resumen = $('#resumenIngresosMedios');
+  if (resumen) {
+    const tarjetas = (cuenta ? [cuenta] : cuentas).map(c => {
+      const r = resumenPorCuenta[c];
+      return `<div class="card"><small>${esc(c)} · Ingresos</small><div class="num green">${money(r.ingresos)}</div><small>Egresos: <strong class="red">${money(r.egresos)}</strong></small></div>`;
+    }).join('');
+    resumen.innerHTML = tarjetas + `<div class="card"><small>Movimientos encontrados: ${filtrados.length}</small><div class="num">${money(totalIngresos-totalEgresos)}</div><small>Ingresos: ${money(totalIngresos)} · Egresos: ${money(totalEgresos)}</small></div>`;
+  }
+  const tabla = $('#tablaHistorialIngresosMedios');
+  if (tabla) tabla.innerHTML = filtrados.length ? filtrados.map(m => `<tr>
+    <td>${esc(toIsoDate(m.fecha))}</td><td>${esc(m.tipo || '')}</td><td>${esc(m.categoria || '')}</td>
+    <td>${esc(m.persona || '')}</td><td>${esc(m.descripcion || '')}</td><td>${esc(m.cuenta || 'Sin cuenta')}</td>
+    <td class="${m.tipo === 'Egreso' ? 'red' : 'green'}"><strong>${money(m.valor)}</strong></td>
+  </tr>`).join('') : '<tr><td colspan="7" class="muted">No se encontraron movimientos para los filtros seleccionados.</td></tr>';
+  const pie = $('#pieHistorialIngresosMedios');
+  if (pie) pie.innerHTML = filtrados.length ? `<tr><th colspan="6">Total neto del período</th><th>${money(totalIngresos-totalEgresos)}</th></tr>` : '';
+}
+
+function limpiarFiltroHistorialIngresos() {
+  if ($('#histIngresosDesde')) $('#histIngresosDesde').value = '';
+  if ($('#histIngresosHasta')) $('#histIngresosHasta').value = '';
+  if ($('#histIngresosCuenta')) $('#histIngresosCuenta').value = '';
+  if ($('#histIngresosTipo')) $('#histIngresosTipo').value = '';
+  const tabla = $('#tablaHistorialIngresosMedios');
+  if (tabla) tabla.innerHTML = '<tr><td colspan="7" class="muted">Selecciona las fechas y presiona Buscar movimientos.</td></tr>';
+  const resumen = $('#resumenIngresosMedios');
+  if (resumen) resumen.innerHTML = '';
+  const pie = $('#pieHistorialIngresosMedios');
+  if (pie) pie.innerHTML = '';
+}
+
 function render() {
   let b = balances();
   let month = today().slice(0, 7);
@@ -1197,6 +1294,7 @@ function render() {
     </tr>`).join('');
 
   renderUsuarios();
+  renderHistorialIngresosPorMedio();
 
   $('#listaPay').innerHTML = db.pay
     .map(p => `<tr>
