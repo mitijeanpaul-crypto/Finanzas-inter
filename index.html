@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FINANZAS INTERSIBUNDOY TV S.A.S</title>
+<title>FINANZAS-INTERSIBUNDOY</title>
 <link rel="icon" type="image/jpeg" href="logo.jpeg">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -252,6 +252,7 @@ th{background:#f1f5f9;color:#334155}
           <label>Persona / entidad<input name="persona" required placeholder="Nombre de quien presta o recibe"></label>
           <label>Fecha del préstamo<input name="fecha" type="date" required></label>
           <label>Valor inicial (COP)<input name="valor" type="number" min="1" step="1" required></label>
+          <label>Medio de desembolso / recepción<select name="cuenta" required><option value="Efectivo">Efectivo</option><option value="Bancolombia">Cuenta Bancolombia</option><option value="Nequi">Nequi</option></select></label>
           <label>Interés (%)<input name="interes" type="number" min="0" step="0.01" value="0"></label>
           <label>Fecha límite de pago<input name="vencimiento" type="date"></label>
           <label>Referencia / contrato<input name="referencia" placeholder="Número de documento"></label>
@@ -265,9 +266,18 @@ th{background:#f1f5f9;color:#334155}
       <div class="tablewrap">
         <table>
           <thead>
-            <tr><th>Tipo</th><th>Persona / entidad</th><th>Fecha</th><th>Vencimiento</th><th>Valor inicial</th><th>Saldo pendiente</th><th>Interés</th><th>Estado</th><th>Acciones</th></tr>
+            <tr><th>Tipo</th><th>Persona / entidad</th><th>Fecha</th><th>Vencimiento</th><th>Valor inicial</th><th>Saldo pendiente</th><th>Interés</th><th>Medio</th><th>Estado</th><th>Acciones</th></tr>
           </thead>
           <tbody id="listaLoans"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Registro de devoluciones y abonos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo de registro</th><th>Persona / entidad</th><th>Medio</th><th>Valor devuelto</th><th>Saldo del préstamo</th></tr></thead>
+          <tbody id="listaDevoluciones"></tbody>
         </table>
       </div>
     </div>
@@ -908,34 +918,65 @@ async function saveConfig() {
 }
 
 async function abonarPrestamo(id) {
-  let l = db.loans.find(x => String(x.id) === String(id));
+  const l = db.loans.find(x => String(x.id) === String(id));
   if (!l) return;
-  let entrada = prompt('¿Cuánto desea abonar? Saldo pendiente: ' + money(l.saldo));
+  const entrada = prompt('Valor de la devolución / abono. Saldo pendiente: ' + money(l.saldo));
   if (entrada === null) return;
-  let valor = Number(entrada);
-  if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un abono válido mayor a 0.');
-  if (valor > l.saldo) return notify('El abono no puede superar el saldo pendiente.');
+  const valor = Number(entrada);
+  if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+  if (valor > Number(l.saldo)) return notify('El abono no puede superar el saldo pendiente.');
 
-  l.saldo = Math.max(0, Number(l.saldo) - valor);
-  l.abonos = Array.isArray(l.abonos) ? l.abonos : [];
-  l.abonos.push({ fecha: today(), valor });
-  if (l.saldo === 0) l.estado = 'Pagado';
+  const cuentaBase = ['Efectivo','Bancolombia','Nequi'].includes(l.cuenta) ? l.cuenta : 'Efectivo';
+  const opciones = 'Selecciona el medio de pago/recepción:\n1. Efectivo\n2. Bancolombia\n3. Nequi';
+  const seleccion = prompt(opciones, String(({Efectivo:1,Bancolombia:2,Nequi:3})[cuentaBase] || 1));
+  if (seleccion === null) return;
+  const cuenta = ({'1':'Efectivo','2':'Bancolombia','3':'Nequi'})[String(seleccion).trim()];
+  if (!cuenta) return notify('Selecciona 1, 2 o 3 para indicar el medio.');
+  const fecha = prompt('Fecha de la devolución (AAAA-MM-DD):', today());
+  if (fecha === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return notify('La fecha no tiene un formato válido.');
+
+  const saldoAnterior = Number(l.saldo) || 0;
+  const nuevoSaldo = Math.max(0, saldoAnterior - valor);
+  const nuevoEstado = nuevoSaldo === 0 ? 'Pagado' : 'Activo';
+  const abonos = Array.isArray(l.abonos) ? [...l.abonos] : [];
+  const abono = { fecha, valor, cuenta, saldo: nuevoSaldo, tipo: l.tipo === 'Recibido' ? 'Devolución de préstamo recibido' : 'Devolución de préstamo otorgado' };
+  abonos.push(abono);
 
   if (sb) {
-    const { error } = await sb.from('prestamos').update({
-      saldo: l.saldo,
-      estado: l.estado,
-      abonos: l.abonos
-    }).eq('id', id);
+    const { error } = await sb.from('prestamos').update({ saldo: nuevoSaldo, estado: nuevoEstado, abonos }).eq('id', id);
     if (error) {
-      console.error('Error actualizando abono:', error);
-      return notify('Error al guardar abono en Supabase.');
+      console.error('Error actualizando devolución:', error);
+      return notify('No se pudo guardar la devolución en Supabase.');
     }
   }
+  l.saldo = nuevoSaldo;
+  l.estado = nuevoEstado;
+  l.abonos = abonos;
 
-  saveLocal();
-  render();
-  notify('Abono registrado correctamente.');
+  const movimiento = {
+    tipo: l.tipo === 'Recibido' ? 'Egreso' : 'Ingreso',
+    fecha, valor, cuenta,
+    categoria: 'Devolución de préstamo',
+    persona: l.persona,
+    referencia: l.referencia || String(l.id),
+    descripcion: `${abono.tipo} · préstamo ${l.persona} · saldo restante ${money(nuevoSaldo)}`
+  };
+  const ok = await addMove(movimiento);
+  if (!ok) {
+    // Revertimos el saldo del préstamo si no fue posible registrar el movimiento contable.
+    if (sb) {
+      const { error } = await sb.from('prestamos').update({ saldo: saldoAnterior, estado: 'Activo', abonos: abonos.slice(0, -1) }).eq('id', id);
+      if (error) console.error('No fue posible revertir el préstamo tras fallar el movimiento:', error);
+    }
+    l.saldo = saldoAnterior;
+    l.estado = 'Activo';
+    l.abonos = abonos.slice(0, -1);
+    saveLocal(); render();
+    return;
+  }
+  saveLocal(); render();
+  notify('Devolución registrada y cruzada con ingresos/egresos y medio de pago.');
 }
 
 async function eliminarPrestamo(id) {
@@ -975,15 +1016,25 @@ function renderLoans() {
           <td>${money(l.valor)}</td>
           <td>${money(l.saldo)}</td>
           <td>${esc(l.interes ?? 0)}%</td>
+          <td>${esc(l.cuenta || '-')}</td>
           <td>${esc(l.estado || 'Activo')}</td>
           <td>
             <div class="actions">
-              ${l.estado !== 'Pagado' ? `<button class="btn" onclick="abonarPrestamo('${l.id}')">Abonar</button>` : ''}
+              ${l.estado !== 'Pagado' ? `<button class="btn" onclick="abonarPrestamo('${l.id}')">Registrar devolución / abono</button>` : ''}
               <button class="danger" onclick="eliminarPrestamo('${l.id}')">Eliminar</button>
             </div>
           </td>
         </tr>`).join('')
-      : `<tr><td colspan="9" class="muted">Sin préstamos registrados.</td></tr>`;
+      : `<tr><td colspan="10" class="muted">Sin préstamos registrados.</td></tr>`;
+  }
+  const devoluciones = db.loans.flatMap(l => (Array.isArray(l.abonos) ? l.abonos : []).map(a => ({
+    ...a, persona: l.persona, tipoPrestamo: l.tipo, saldo: a.saldo ?? '',
+    etiqueta: a.tipo || (l.tipo === 'Recibido' ? 'Devolución de préstamo recibido' : 'Devolución de préstamo otorgado')
+  }))).sort((a,b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  if ($('#listaDevoluciones')) {
+    $('#listaDevoluciones').innerHTML = devoluciones.length
+      ? devoluciones.map(a => `<tr><td>${esc(toIsoDate(a.fecha))}</td><td>${esc(a.etiqueta)}</td><td>${esc(a.persona)}</td><td>${esc(a.cuenta || '-')}</td><td>${money(a.valor)}</td><td>${a.saldo === '' ? '-' : money(a.saldo)}</td></tr>`).join('')
+      : `<tr><td colspan="6" class="muted">Todavía no hay devoluciones registradas.</td></tr>`;
   }
 }
 
@@ -1815,6 +1866,7 @@ function initApp() {
       l.vencimiento = l.vencimiento || null;
       l.estado = 'Activo';
       l.abonos = [];
+      l.cuenta = l.cuenta || 'Efectivo';
       l.id = uid();
 
       if (sb) {
@@ -1823,11 +1875,30 @@ function initApp() {
         const { data, error } = await sb.from('prestamos').insert([payload]).select().single();
         if (error) {
           console.error('Error registrando préstamo:', error);
-          return notify('Error al registrar préstamo en Supabase.');
+          return notify('Error al registrar préstamo en Supabase. Verifica que la tabla prestamos permita el campo cuenta.');
         }
-        db.loans.unshift(data || l);
-      } else {
-        db.loans.unshift(l);
+        l = data || l;
+      }
+      db.loans.unshift(l);
+
+      const movimientoOk = await addMove({
+        tipo: l.tipo === 'Recibido' ? 'Ingreso' : 'Egreso',
+        fecha: l.fecha,
+        valor: l.valor,
+        cuenta: l.cuenta,
+        categoria: l.tipo === 'Recibido' ? 'Préstamo recibido' : 'Préstamo otorgado',
+        persona: l.persona,
+        referencia: l.referencia || String(l.id),
+        descripcion: `${l.tipo === 'Recibido' ? 'Ingreso por préstamo recibido' : 'Desembolso de préstamo otorgado'} · ${l.persona}`
+      });
+      if (!movimientoOk) {
+        db.loans = db.loans.filter(x => String(x.id) !== String(l.id));
+        if (sb && l.id) {
+          const { error } = await sb.from('prestamos').delete().eq('id', l.id);
+          if (error) console.error('No fue posible revertir el préstamo:', error);
+        }
+        saveLocal(); render();
+        return;
       }
 
       saveLocal();
@@ -1835,7 +1906,7 @@ function initApp() {
       e.target.reset();
       e.target.fecha.value = today();
       e.target.interes.value = 0;
-      notify('Préstamo registrado.');
+      notify('Préstamo registrado y cruzado con el movimiento de la cuenta seleccionada.');
     };
   }
 
