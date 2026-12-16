@@ -48,34 +48,12 @@ th{background:#f1f5f9;color:#334155}
 .import-summary{background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16834a;border-radius:10px;padding:12px 14px;margin-top:14px;color:#14532d;font-size:13px}
 .import-summary ul{margin:8px 0 0;padding-left:18px}
 .toast-msg{position:fixed;right:20px;bottom:20px;max-width:380px;background:#10243a;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px #10243a33;font-size:13px;z-index:999}
-
-.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#10243a,#1769aa)}
-.login-card{width:min(430px,100%);background:#fff;border-radius:18px;padding:30px;box-shadow:0 18px 55px #06162955}
-.login-brand{text-align:center;margin-bottom:24px}.login-brand h1{font-size:22px;color:#10243a;margin:0 0 8px}.login-brand p{margin:0;color:#64748b;font-size:13px}
-.login-card h2{margin:0 0 18px;color:#10243a}.login-card label{margin:12px 0}.login-card button{width:100%;margin-top:12px}.login-error{display:none;margin-top:12px;padding:10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:13px}.login-help{font-size:12px;color:#64748b;line-height:1.5;margin-top:16px}
-#appShell{display:none}
+#appShell{display:block}
 
 @media(max-width:600px){.wrap{padding:12px}header{padding:18px}.num{font-size:22px}}
 </style>
 </head>
 <body>
-<section id="loginScreen" class="login-screen">
-  <div class="login-card">
-    <div class="login-brand">
-      <h1>INTERSIBUNDOY TV S.A.S</h1>
-      <p>Sistema de gestión financiera</p>
-    </div>
-    <h2>Iniciar sesión</h2>
-    <form id="loginForm">
-      <label>Correo electrónico<input id="loginEmail" type="email" autocomplete="username" required placeholder="usuario@empresa.com"></label>
-      <label>Contraseña<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Ingresa tu contraseña"></label>
-      <button type="submit" class="primary" id="loginButton">Ingresar</button>
-    </form>
-    <button type="button" class="btn" id="resetPasswordButton">¿Olvidaste tu contraseña?</button>
-    <div id="loginError" class="login-error" role="alert"></div>
-    <p class="login-help">El acceso es administrado por Supabase. El administrador debe crear las cuentas autorizadas desde Authentication en el panel de Supabase.</p>
-  </div>
-</section>
 <div id="appShell">
 <header>
   <div>
@@ -86,7 +64,6 @@ th{background:#f1f5f9;color:#334155}
     <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
     <button type="button" onclick="exportCSV()">Exportar movimientos CSV</button>
     <button type="button" class="danger" onclick="limpiarTodosLosDatos()">Eliminar todos los datos</button>
-    <button type="button" onclick="cerrarSesion()">Cerrar sesión</button>
     <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleExcelImport(event)" hidden>
   </div>
 </header>
@@ -192,4 +169,2069 @@ th{background:#f1f5f9;color:#334155}
       <form id="userForm">
         <div class="grid">
           <label>Fecha<input name="fecha" type="date" required></label>
-          <label>Usuario / cliente<input name="usuario" required placeholder="Nombre del
+          <label>Usuario / cliente<input name="usuario" required placeholder="Nombre del abonado"></label>
+          <label>Identificación / código<input name="codigo" placeholder="Código de cliente"></label>
+          <label>Mes o período pagado<input name="periodo" placeholder="Ej. diciembre 2026"></label>
+          <label>Valor recibido<input name="valor" type="number" min="1" required></label>
+          <label>Medio<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Referencia<input name="referencia" placeholder="Número de transacción"></label>
+        </div>
+        <button class="primary">Registrar pago</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Pagos registrados</h2>
+      <div class="filter-bar" role="search" aria-label="Buscar pagos de usuarios por nombre o fechas">
+        <label>Desde<input type="date" id="userDesde"></label>
+        <label>Hasta<input type="date" id="userHasta"></label>
+        <label>Nombre<input type="text" id="userNombre" placeholder="Nombre del usuario" autocomplete="off"></label>
+        <div class="filter-actions">
+          <button type="button" class="primary" id="btnBuscarUsuarios" onclick="buscarPagosUsuarios()">Buscar por fechas</button>
+          <button type="button" class="primary" id="btnBuscarNombre" onclick="buscarPagosUsuarios()">Buscar por nombre</button>
+          <button type="button" class="btn" id="btnLimpiarUsuarios" onclick="limpiarBusquedaUsuarios()">Limpiar</button>
+          <button type="button" class="btn" id="btnExportarUsuarios" onclick="exportarPagosUsuariosExcel()">Exportar a Excel</button>
+        </div>
+      </div>
+
+      <div class="summary-strip" id="resumenBusquedaUsuarios">
+        <span>Mostrando todos los pagos registrados: <strong>0 pagos</strong></span>
+        <span>Total recaudado: <strong class="green">$0</strong></span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Usuario</th><th>Código</th><th>Período</th><th>Medio</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaUsers"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="nomina" class="hidden">
+    <div class="panel">
+      <h2>Registrar pago de nómina</h2>
+      <form id="payForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Trabajador<input name="trabajador" required></label>
+          <label>Concepto<select name="concepto"><option>Salario</option><option>Anticipo</option><option>Auxilio / bonificación</option><option>Descuento</option><option>Liquidación</option><option>Otro</option></select></label>
+          <label>Valor pagado<input name="valor" type="number" min="1" required></label>
+          <label>Medio<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Período<input name="periodo" placeholder="Ej. noviembre 2026"></label>
+          <label>Observación<input name="observacion"></label>
+        </div>
+        <button class="primary">Registrar pago de nómina</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Historial de nómina</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Trabajador</th><th>Concepto</th><th>Período</th><th>Medio</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaPay"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="cuentas" class="hidden">
+    <div class="notice">Los saldos se calculan desde el saldo inicial que configures y los movimientos registrados. Un traslado mueve dinero entre cuentas y no cuenta como ingreso ni egreso del negocio.</div>
+    <div class="panel">
+      <h2>Configurar saldos iniciales</h2>
+      <form id="saldoForm">
+        <div class="grid">
+          <label>Bancolombia<input name="Bancolombia" type="number" min="0" step="1"></label>
+          <label>Nequi<input name="Nequi" type="number" min="0" step="1"></label>
+          <label>Contactar<input name="Contactar" type="number" min="0" step="1"></label>
+          <label>Efectivo<input name="Efectivo" type="number" min="0" step="1"></label>
+        </div>
+        <button class="primary">Guardar saldos iniciales</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Trasladar entre cuentas</h2>
+      <form id="transferForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Desde<select name="desde"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Hacia<select name="hacia"><option>Nequi</option><option>Bancolombia</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Valor<input name="valor" type="number" min="1" required></label>
+          <label>Referencia<input name="referencia"></label>
+        </div>
+        <button class="primary">Registrar traslado</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="prestamos" class="hidden">
+    <div class="cards">
+      <div class="card"><small>Total prestado recibido pendiente</small><div class="num" id="totalRecibido">$0</div></div>
+      <div class="card"><small>Total prestado otorgado pendiente</small><div class="num" id="totalOtorgado">$0</div></div>
+      <div class="card"><small>Préstamos activos</small><div class="num" id="cantidadPrestamos">0</div></div>
+    </div>
+    <div class="panel">
+      <h2>Registrar préstamo</h2>
+      <form id="loanForm">
+        <div class="grid">
+          <label>Tipo de préstamo<select name="tipo"><option value="Recibido">Préstamo recibido</option><option value="Otorgado">Préstamo otorgado</option></select></label>
+          <label>Persona / entidad<input name="persona" required placeholder="Nombre de quien presta o recibe"></label>
+          <label>Fecha del préstamo<input name="fecha" type="date" required></label>
+          <label>Valor inicial (COP)<input name="valor" type="number" min="1" step="1" required></label>
+          <label>Medio de desembolso / recepción<select name="cuenta" required><option value="Efectivo">Efectivo</option><option value="Bancolombia">Cuenta Bancolombia</option><option value="Nequi">Nequi</option></select></label>
+          <label>Interés (%)<input name="interes" type="number" min="0" step="0.01" value="0"></label>
+          <label>Fecha límite de pago<input name="vencimiento" type="date"></label>
+          <label>Referencia / contrato<input name="referencia" placeholder="Número de documento"></label>
+          <label>Observaciones<input name="observaciones" placeholder="Condiciones u otros detalles"></label>
+        </div>
+        <button class="primary">Guardar préstamo</button>
+      </form>
+    </div>
+    <div class="panel">
+      <h2>Historial de préstamos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Tipo</th><th>Persona / entidad</th><th>Fecha</th><th>Vencimiento</th><th>Valor inicial</th><th>Saldo pendiente</th><th>Interés</th><th>Medio</th><th>Estado</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="listaLoans"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Registro de devoluciones y abonos</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo de registro</th><th>Persona / entidad</th><th>Medio</th><th>Valor devuelto</th><th>Saldo del préstamo</th></tr></thead>
+          <tbody id="listaDevoluciones"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="cuentas_bancarias" class="hidden">
+    <div class="notice">Consulta y administra las cuentas bancarias y billeteras de <strong>INTERSIBUNDOY TV S.A.S</strong>: <strong>Nequi</strong>, <strong>Bancolombia</strong> y la cuenta <strong>Contactar</strong>. Puedes copiar los datos de cada cuenta con un clic.</div>
+    <div class="cards">
+      <div class="card">
+        <small>Saldo actual · Billetera digital</small>
+        <div class="num" style="font-size:20px;color:#1769aa">Nequi</div>
+        <div class="num green" id="saldoCardNequi" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardNequiResumen" style="margin:8px 0 12px;font-size:13px">Sin número configurado · Titular: INTERSIBUNDOY TV S.A.S</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Nequi')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('nequi')">Copiar datos</button></div>
+      </div>
+      <div class="card">
+        <small>Saldo actual · Cuenta bancaria</small>
+        <div class="num" style="font-size:20px;color:#10243a">Bancolombia</div>
+        <div class="num green" id="saldoCardBancolombia" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardBancolombiaResumen" style="margin:8px 0 12px;font-size:13px">Cuenta de Ahorros · Sin cuenta configurada</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Bancolombia')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('bancolombia')">Copiar datos</button></div>
+      </div>
+      <div class="card">
+        <small>Saldo actual · Cuenta bancaria</small>
+        <div class="num" style="font-size:20px;color:#16834a">Contactar</div>
+        <div class="num green" id="saldoCardContactar" style="font-size:22px;margin-top:4px">$0</div>
+        <p class="muted" id="cardContactarResumen" style="margin:8px 0 12px;font-size:13px">Cuenta de Ahorros · Sin cuenta configurada</p>
+        <div class="actions"><button class="primary" onclick="prepararIngresoCuenta('Contactar')">+ Agregar dinero</button><button class="btn" onclick="copiarCuenta('contactar')">Copiar datos</button></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Agregar dinero a cuenta bancaria</h2>
+      <form id="agregarDineroCuentaForm">
+        <div class="grid">
+          <label>Cuenta bancaria<select name="cuenta" id="cuentaDepositoSelect"><option value="Nequi">Nequi</option><option value="Bancolombia">Bancolombia</option><option value="Contactar">Contactar</option></select></label>
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Valor a agregar (COP)<input name="valor" type="number" min="1" step="1" required placeholder="Ej. 50000"></label>
+          <label>Categoría<select name="categoria"><option>Pago de usuario</option><option>Ingreso de caja / recaudo</option><option>Préstamo / aporte</option><option>Otro</option></select></label>
+          <label>Persona / origen<input name="persona" placeholder="Quién envía o concepto"></label>
+          <label>Referencia<input name="referencia" placeholder="Nro. comprobante"></label>
+          <label>Descripción<input name="descripcion" placeholder="Ej. Recaudo o abono a cuenta"></label>
+        </div>
+        <button class="primary">Agregar dinero a la cuenta</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Configurar cuentas bancarias</h2>
+      <form id="bankInfoForm">
+        <div class="grid">
+          <label>Titular / Razón social<input name="titular" placeholder="INTERSIBUNDOY TV S.A.S"></label>
+          <label>NIT / Identificación<input name="nit" placeholder="Ej. 900.000.000-0"></label>
+          <label>Número Nequi<input name="nequiNumero" placeholder="Ej. 310 000 0000"></label>
+          <label>Nota Nequi<input name="nequiNota" placeholder="Ej. Recaudo facturas ISP"></label>
+          <label>Tipo de cuenta Bancolombia<select name="bancolombiaTipo"><option>Cuenta de Ahorros</option><option>Cuenta Corriente</option></select></label>
+          <label>Número de cuenta Bancolombia<input name="bancolombiaCuenta" placeholder="Ej. 123-456789-00"></label>
+          <label>Nota Bancolombia<input name="bancolombiaNota" placeholder="Ej. Cuenta principal o convenio"></label>
+          <label>Banco / Tipo cuenta Contactar<input name="contactarBanco" placeholder="Ej. Cuenta de Ahorros / Banco"></label>
+          <label>Número de cuenta Contactar<input name="contactarCuenta" placeholder="Ej. 987-654321-00"></label>
+          <label>Titular / Nota Contactar<input name="contactarNota" placeholder="Ej. Recaudo / Soporte / Observación"></label>
+        </div>
+        <button class="primary">Guardar cuentas bancarias</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Directorio de cuentas bancarias</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Cuenta</th><th>Tipo / Número</th><th>Titular / NIT</th><th>Nota / Detalle</th><th>Acción</th></tr>
+          </thead>
+          <tbody id="listaCuentasBancarias"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="egresos" class="hidden">
+    <div class="cards">
+      <div class="card"><small>Total egresos del mes</small><div class="num red" id="eMes">$0</div></div>
+      <div class="card"><small>Total egresos históricos</small><div class="num red" id="eHistorico">$0</div></div>
+      <div class="card"><small>Cantidad de egresos</small><div class="num" id="eCantidad">0</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Registrar nuevo egreso</h2>
+      <form id="egresoForm">
+        <div class="grid">
+          <label>Fecha<input name="fecha" type="date" required></label>
+          <label>Valor (COP)<input name="valor" type="number" min="1" step="1" required placeholder="Ej. 120000"></label>
+          <label>Cuenta<select name="cuenta"><option>Bancolombia</option><option>Nequi</option><option>Contactar</option><option>Efectivo</option></select></label>
+          <label>Categoría<select name="categoria"><option>Nómina</option><option>Materiales</option><option>Combustible</option><option>Transporte</option><option>Servicios públicos</option><option>Arriendo</option><option>Internet / proveedor</option><option>Mantenimiento</option><option>Impuestos</option><option>Administrativo</option><option>Otro</option></select></label>
+          <label>Persona / proveedor<input name="persona" placeholder="Nombre del proveedor o beneficiario"></label>
+          <label>Referencia<input name="referencia" placeholder="Factura / recibo / comprobante"></label>
+          <label>Descripción<input name="descripcion" placeholder="Detalle del egreso"></label>
+        </div>
+        <button class="primary">Registrar egreso</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="header-actions" style="justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0">Historial de egresos</h2>
+        <div class="actions">
+          <button type="button" class="primary" onclick="abrirImportarEgresos()">Importar egresos desde Excel</button>
+          <input type="file" id="excelEgresosInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleImportEgresos(event)" hidden>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin:0 0 12px">Importa archivos Excel o CSV. Se registrarán únicamente filas como egresos; las columnas reconocidas son Fecha, Valor, Cuenta, Categoría, Persona/Proveedor, Referencia y Descripción.</p>
+      <div class="filter-bar" aria-label="Filtrar egresos">
+        <label>Desde<input type="date" id="egresoDesde" onchange="renderEgresos()"></label>
+        <label>Hasta<input type="date" id="egresoHasta" onchange="renderEgresos()"></label>
+        <label>Cuenta
+          <select id="egresoCuenta" onchange="renderEgresos()">
+            <option value="">Todas las cuentas</option>
+            <option>Bancolombia</option>
+            <option>Nequi</option>
+            <option>Contactar</option>
+            <option>Efectivo</option>
+          </select>
+        </label>
+        <label>Categoría
+          <select id="egresoCategoria" onchange="renderEgresos()">
+            <option value="">Todas las categorías</option>
+            <option>Nómina</option>
+            <option>Materiales</option>
+            <option>Combustible</option>
+            <option>Transporte</option>
+            <option>Servicios públicos</option>
+            <option>Arriendo</option>
+            <option>Internet / proveedor</option>
+            <option>Mantenimiento</option>
+            <option>Impuestos</option>
+            <option>Administrativo</option>
+            <option>Otro</option>
+          </select>
+        </label>
+        <div class="filter-actions">
+          <button type="button" class="btn" onclick="limpiarFiltrosEgresos()">Limpiar filtros</button>
+        </div>
+      </div>
+
+      <div id="resumenImportacionEgresos"></div>
+      <div class="summary-strip" id="resumenFiltroEgresos">
+        <span>Egresos filtrados: <strong>0</strong></span>
+        <span>Total filtrado: <strong class="red">$0</strong></span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Categoría</th><th>Persona / proveedor</th><th>Descripción</th><th>Referencia</th><th>Cuenta</th><th>Valor</th><th></th></tr>
+          </thead>
+          <tbody id="listaEgresos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="wispro" class="hidden">
+    <div class="panel">
+      <h2>Wispro</h2>
+      <p class="muted">Accede al panel de Wispro para gestionar clientes, planes y facturación del servicio de internet.</p>
+      <div class="filter-actions">
+        <a class="btn primary" href="https://cloud.wispro.co" target="_blank" rel="noopener"><button type="button" class="primary">Abrir Wispro</button></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="informes" class="hidden">
+    <div class="panel">
+      <h2>Informe por período</h2>
+      <div class="grid">
+        <label>Desde<input id="desde" type="date"></label>
+        <label>Hasta<input id="hasta" type="date"></label>
+      </div>
+      <button class="primary" onclick="informe()">Consultar</button>
+      <div id="resultadoInforme" style="margin-top:15px"></div>
+    </div>
+    <div class="panel">
+      <h2>Respaldo de información</h2>
+      <p class="muted">Descarga una copia JSON para guardar todos los registros en un lugar seguro o restaurarlos en este navegador, o importa archivos de Excel (.xlsx, .xls) y CSV (.csv).</p>
+      <div class="actions">
+        <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
+        <button type="button" onclick="backup()">Descargar respaldo</button>
+        <label class="btn">Restaurar respaldo<input type="file" accept=".json,application/json" onchange="restore(event)" hidden></label>
+        <button type="button" class="danger" onclick="borrarTodo()">Borrar todos los datos</button>
+      </div>
+      <div id="resumenImportacionExcel"></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://eytfdwqgcczwspkjsghw.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Sm8TeCXPUf-qt3pMYsbfTw_gyCcr6IX';
+
+let sb = null;
+if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase && typeof window.supabase.createClient === 'function') {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+const $ = s => document.querySelector(s);
+const money = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(n) || 0);
+
+function notify(msg) {
+  try {
+    const prev = document.querySelector('.toast-msg');
+    if (prev) prev.remove();
+    const box = document.createElement('div');
+    box.className = 'toast-msg';
+    box.textContent = msg;
+    document.body.appendChild(box);
+    setTimeout(() => { if (box.parentNode) box.remove(); }, String(msg).startsWith('Supabase rechazó el pago:') ? 12000 : 3400);
+  } catch (err) {
+    console.error('Error al mostrar notificación:', err);
+  }
+}
+
+const defaultBankInfo = {
+  titular: 'INTERSIBUNDOY TV S.A.S',
+  nit: '',
+  nequiNumero: '',
+  nequiNota: 'Recaudo mensual de servicio',
+  bancolombiaTipo: 'Cuenta de Ahorros',
+  bancolombiaCuenta: '',
+  bancolombiaNota: 'Transferencias y consignaciones',
+  contactarBanco: 'Cuenta de Ahorros',
+  contactarCuenta: '',
+  contactarNota: 'Cuenta adicional Contactar'
+};
+
+function createEmptyDb() {
+  return {
+    mov: [],
+    users: [],
+    pay: [],
+    loans: [],
+    base: { Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 },
+    trans: [],
+    bankInfo: { ...defaultBankInfo }
+  };
+}
+
+let db = createEmptyDb();
+let userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function toIsoDate(val) {
+  if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const dmyMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmyMatch) {
+    let day = Number(dmyMatch[1]);
+    let month = Number(dmyMatch[2]);
+    let year = Number(dmyMatch[3]);
+    if (year < 100) year += 2000;
+    if (month > 12 && day <= 12) [day, month] = [month, day];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return str.slice(0, 10);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function uid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem('ispFinanzas', JSON.stringify(db));
+  } catch (err) {
+    console.error('Error guardando en localStorage:', err);
+  }
+}
+
+function loadLocalFallback() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('ispFinanzas') || 'null');
+    if (raw && typeof raw === 'object') {
+      db.mov = Array.isArray(raw.mov) ? raw.mov : [];
+      db.users = Array.isArray(raw.users) ? raw.users : [];
+      db.pay = Array.isArray(raw.pay) ? raw.pay : [];
+      db.loans = Array.isArray(raw.loans) ? raw.loans : [];
+      db.trans = Array.isArray(raw.trans) ? raw.trans : [];
+      db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, raw.base || {});
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, raw.bankInfo || {});
+    }
+  } catch (err) {
+    console.error('Error cargando localStorage:', err);
+  }
+  render();
+}
+
+async function loadInitialDb() {
+  if (!sb) {
+    loadLocalFallback();
+    return;
+  }
+  try {
+    const [mRes, uRes, pRes, lRes, tRes, cRes] = await Promise.all([
+      sb.from('movimientos').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('pagos_usuarios').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('nomina').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('prestamos').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('traslados').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('config_finanzas').select('*').eq('id', 'default').maybeSingle()
+    ]);
+
+    const firstError = [mRes, uRes, pRes, lRes, tRes, cRes].find(r => r && r.error);
+    if (firstError) throw firstError.error;
+
+    db.mov = Array.isArray(mRes.data) ? mRes.data : [];
+    db.users = Array.isArray(uRes.data) ? uRes.data : [];
+    db.pay = Array.isArray(pRes.data) ? pRes.data : [];
+    db.loans = Array.isArray(lRes.data) ? lRes.data : [];
+    db.trans = Array.isArray(tRes.data) ? tRes.data : [];
+
+    if (cRes.data) {
+      db.base = Object.assign({ Bancolombia: 0, Nequi: 0, Contactar: 0, Efectivo: 0 }, cRes.data.base || {});
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, cRes.data.bank_info || {});
+    }
+
+    saveLocal();
+    render();
+  } catch (err) {
+    console.error('Error cargando desde Supabase:', err);
+    notify('No se pudo sincronizar con Supabase. Usando datos locales.');
+    loadLocalFallback();
+  }
+}
+
+let limpiezaEnCurso = false;
+
+async function limpiarTodosLosDatos() {
+  if (limpiezaEnCurso) return;
+
+  const confirmado = window.confirm(
+    'ATENCIÓN: esta acción eliminará permanentemente todos los movimientos, pagos, nómina, préstamos, traslados y la configuración bancaria, tanto en Supabase como en este navegador. ¿Deseas continuar?'
+  );
+  if (!confirmado) return;
+
+  const frase = window.prompt('Para confirmar, escribe exactamente: ELIMINAR TODO');
+  if (frase !== 'ELIMINAR TODO') {
+    notify('Operación cancelada. No se eliminaron los datos.');
+    return;
+  }
+
+  limpiezaEnCurso = true;
+  try {
+    if (sb) {
+      const operaciones = await Promise.all([
+        sb.from('movimientos').delete().not('id', 'is', null),
+        sb.from('pagos_usuarios').delete().not('id', 'is', null),
+        sb.from('nomina').delete().not('id', 'is', null),
+        sb.from('prestamos').delete().not('id', 'is', null),
+        sb.from('traslados').delete().not('id', 'is', null),
+        sb.from('config_finanzas').delete().eq('id', 'default')
+      ]);
+
+      const error = operaciones.find(r => r && r.error);
+      if (error) {
+        console.error('Error eliminando datos de Supabase:', error.error);
+        notify('Supabase no permitió completar la eliminación. Revisa permisos y políticas RLS; los datos locales se conservaron.');
+        return;
+      }
+    }
+
+    localStorage.removeItem('ispFinanzas');
+    db = createEmptyDb();
+    render();
+    notify(sb
+      ? 'Todos los datos locales y de Supabase fueron eliminados.'
+      : 'Datos locales eliminados. Supabase no está conectado, por lo que no se modificó la nube.');
+  } catch (err) {
+    console.error('Error durante la eliminación:', err);
+    notify('No se pudo completar la eliminación. Revisa la conexión y los permisos de Supabase.');
+  } finally {
+    limpiezaEnCurso = false;
+  }
+}
+
+function normTexto(v) {
+  return String(v ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function normKey(key) {
+  return String(key ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function normalizeAccount(val) {
+  const clean = normKey(val);
+  if (clean.includes('nequi')) return 'Nequi';
+  if (clean.includes('bancolombia') || clean.includes('ahorro') || clean.includes('corriente')) return 'Bancolombia';
+  if (clean.includes('contactar')) return 'Contactar';
+  if (clean.includes('efectivo') || clean.includes('caja')) return 'Efectivo';
+  return String(val ?? '').trim();
+}
+
+function ensureAccounts() {
+  const accs = ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'];
+  db.base = db.base || {};
+  accs.forEach(a => {
+    if (typeof db.base[a] !== 'number' || Number.isNaN(db.base[a])) db.base[a] = 0;
+  });
+}
+
+function balances() {
+  ensureAccounts();
+  let x = { ...db.base };
+  db.mov.forEach(m => {
+    const acc = normalizeAccount(m.cuenta) || 'Efectivo';
+    if (typeof x[acc] !== 'number') x[acc] = 0;
+    x[acc] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
+  });
+  db.trans.forEach(t => {
+    const desde = normalizeAccount(t.desde);
+    const hacia = normalizeAccount(t.hacia);
+    if (desde) {
+      if (typeof x[desde] !== 'number') x[desde] = 0;
+      x[desde] -= Number(t.valor || 0);
+    }
+    if (hacia) {
+      if (typeof x[hacia] !== 'number') x[hacia] = 0;
+      x[hacia] += Number(t.valor || 0);
+    }
+  });
+  return x;
+}
+
+async function addMove(m) {
+  const localRecord = { ...m, id: m.id || uid() };
+  if (sb) {
+    const payload = { ...localRecord };
+    delete payload.id;
+    const { data, error } = await sb.from('movimientos').insert([payload]).select().single();
+    if (error) {
+      console.error('Error insertando movimiento en Supabase:', error);
+      notify('Error al guardar movimiento en Supabase.');
+      return false;
+    }
+    db.mov.unshift(data || localRecord);
+  } else {
+    db.mov.unshift(localRecord);
+  }
+  saveLocal();
+  render();
+  return true;
+}
+
+function buscarPagosUsuarios() {
+  const desde = toIsoDate($('#userDesde')?.value || '');
+  const hasta = toIsoDate($('#userHasta')?.value || '');
+  if (desde && hasta && desde > hasta) {
+    return notify('La fecha "Desde" no puede ser mayor que la fecha "Hasta".');
+  }
+  const nombre = ($('#userNombre')?.value || '').trim();
+  userDateFilter = { desde, hasta, nombre, active: Boolean(desde || hasta || nombre) };
+  renderUsuarios();
+}
+
+function limpiarBusquedaUsuarios() {
+  if ($('#userDesde')) $('#userDesde').value = '';
+  if ($('#userHasta')) $('#userHasta').value = '';
+  if ($('#userNombre')) $('#userNombre').value = '';
+  userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
+  renderUsuarios();
+}
+
+function getFilteredUsers() {
+  const desde = toIsoDate(userDateFilter.desde);
+  const hasta = toIsoDate(userDateFilter.hasta);
+  const q = normTexto(userDateFilter.nombre);
+  if (!desde && !hasta && !q) return db.users;
+  return db.users.filter(u => {
+    if (q && !normTexto(u.usuario).includes(q)) return false;
+    if (!desde && !hasta) return true;
+    const f = toIsoDate(u.fecha);
+    if (!f) return false;
+    if (desde && f < desde) return false;
+    if (hasta && f > hasta) return false;
+    return true;
+  });
+}
+
+function exportarPagosUsuariosExcel() {
+  if (typeof XLSX === 'undefined') return notify('No se pudo cargar la librería de Excel.');
+  const lista = getFilteredUsers();
+  if (!lista.length) return notify('No hay pagos de usuarios para exportar.');
+  const filas = lista.map(u => ({
+    'Fecha': toIsoDate(u.fecha), 'Usuario': u.usuario || '', 'Código': u.codigo || '',
+    'Período': u.periodo || '', 'Medio': u.cuenta || '', 'Valor': Number(u.valor) || 0
+  }));
+  filas.push({ 'Fecha': '', 'Usuario': 'TOTAL', 'Código': '', 'Período': '', 'Medio': '', 'Valor': filas.reduce((a, f) => a + f['Valor'], 0) });
+  const ws = XLSX.utils.json_to_sheet(filas);
+  ws['!cols'] = [{wch:12},{wch:30},{wch:12},{wch:16},{wch:16},{wch:14}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Pagos de usuarios');
+  let nombre = 'pagos_usuarios';
+  if (userDateFilter.desde) nombre += '_desde_' + userDateFilter.desde;
+  if (userDateFilter.hasta) nombre += '_hasta_' + userDateFilter.hasta;
+  if (userDateFilter.nombre) nombre += '_nombre_' + normTexto(userDateFilter.nombre).replace(/\s+/g, '_');
+  XLSX.writeFile(wb, nombre + '.xlsx');
+  notify('Exportados ' + lista.length + ' pagos de usuarios a Excel.');
+}
+window.exportarPagosUsuariosExcel = exportarPagosUsuariosExcel;
+window.buscarPagosUsuarios = buscarPagosUsuarios;
+window.limpiarBusquedaUsuarios = limpiarBusquedaUsuarios;
+
+function renderUsuarios() {
+  const lista = getFilteredUsers();
+  const totalRecaudado = lista.reduce((acc, u) => acc + (Number(u.valor) || 0), 0);
+  const resumenEl = $('#resumenBusquedaUsuarios');
+  if (resumenEl) {
+    let etiquetaRango = 'Mostrando todos los pagos registrados';
+    if (userDateFilter.desde && userDateFilter.hasta) {
+      etiquetaRango = `Pagos del ${esc(userDateFilter.desde)} al ${esc(userDateFilter.hasta)}`;
+    } else if (userDateFilter.desde) {
+      etiquetaRango = `Pagos desde el ${esc(userDateFilter.desde)}`;
+    } else if (userDateFilter.hasta) {
+      etiquetaRango = `Pagos hasta el ${esc(userDateFilter.hasta)}`;
+    }
+    if (userDateFilter.nombre) {
+      if (etiquetaRango === 'Mostrando todos los pagos registrados') etiquetaRango = 'Pagos';
+      etiquetaRango += ` con nombre "${esc(userDateFilter.nombre)}"`;
+    }
+    resumenEl.innerHTML = `
+      <span>${etiquetaRango}: <strong>${lista.length} ${lista.length === 1 ? 'pago' : 'pagos'}</strong></span>
+      <span>Total recaudado: <strong class="green">${money(totalRecaudado)}</strong></span>
+    `;
+  }
+  if ($('#listaUsers')) {
+    $('#listaUsers').innerHTML = lista.length
+      ? lista.map(u => `<tr>
+          <td>${esc(toIsoDate(u.fecha))}</td>
+          <td>${esc(u.usuario)}</td>
+          <td>${esc(u.codigo)}</td>
+          <td>${esc(u.periodo)}</td>
+          <td>${esc(u.cuenta)}</td>
+          <td>${money(u.valor)}</td>
+          <td><div class="actions"><button class="btn" type="button" onclick="editarPagoUsuario('${u.id}')">Editar</button><button class="danger" type="button" onclick="del('users','${u.id}','pagos_usuarios')">Eliminar</button></div></td>
+        </tr>`).join('')
+      : `<tr><td colspan="7" class="muted">No se encontraron pagos de usuarios para el criterio seleccionado.</td></tr>`;
+  }
+}
+
+async function editarPagoUsuario(id) {
+  const pago = db.users.find(x => String(x.id) === String(id));
+  if (!pago) return notify('No se encontró el pago seleccionado.');
+
+  const pedir = (etiqueta, actual) => window.prompt(etiqueta, actual ?? '');
+  const fecha = pedir('Fecha del pago (AAAA-MM-DD):', toIsoDate(pago.fecha));
+  if (fecha === null) return;
+  const usuario = pedir('Nombre del usuario / cliente:', pago.usuario);
+  if (usuario === null) return;
+  const codigo = pedir('Código del cliente:', pago.codigo);
+  if (codigo === null) return;
+  const periodo = pedir('Mes o período pagado:', pago.periodo);
+  if (periodo === null) return;
+  const valorTexto = pedir('Valor recibido:', pago.valor);
+  if (valorTexto === null) return;
+  const valor = Number(String(valorTexto).replace(/[$,\s]/g, ''));
+  if (!Number.isFinite(valor) || valor <= 0) return notify('El valor debe ser un número mayor a cero.');
+  const cuentaActual = ['Bancolombia','Nequi','Contactar','Efectivo'].includes(pago.cuenta) ? pago.cuenta : 'Efectivo';
+  const cuenta = pedir('Medio de pago (Bancolombia, Nequi, Contactar o Efectivo):', cuentaActual);
+  if (cuenta === null) return;
+  const cuentaValida = ['Bancolombia','Nequi','Contactar','Efectivo'].find(x => normTexto(x) === normTexto(cuenta));
+  if (!cuentaValida) return notify('Medio no válido. Usa Bancolombia, Nequi, Contactar o Efectivo.');
+  const referencia = pedir('Referencia / número de transacción:', pago.referencia);
+  if (referencia === null) return;
+
+  const actualizado = {
+    ...pago, fecha: toIsoDate(fecha), usuario: usuario.trim(), codigo: codigo.trim(),
+    periodo: periodo.trim(), valor, cuenta: cuentaValida, referencia: referencia.trim()
+  };
+  if (!actualizado.fecha || !actualizado.usuario) return notify('La fecha y el nombre del cliente son obligatorios.');
+
+  const movimiento = buscarMovimientoDePagoUsuario(pago);
+  if (sb && movimiento) {
+    const { error } = await sb.from('movimientos').update({
+      fecha: actualizado.fecha, valor: actualizado.valor, cuenta: actualizado.cuenta,
+      persona: actualizado.usuario, referencia: actualizado.referencia,
+      descripcion: 'Pago ' + (actualizado.periodo || '')
+    }).eq('id', movimiento.id);
+    if (error) {
+      console.error('Error actualizando el ingreso asociado:', error);
+      return notify('No se pudo actualizar el ingreso asociado en Resumen. No se modificó el pago.');
+    }
+  }
+  if (sb) {
+    const payload = { ...actualizado };
+    delete payload.id;
+    const { error } = await sb.from('pagos_usuarios').update(payload).eq('id', id);
+    if (error) {
+      console.error('Error actualizando pago de usuario:', error);
+      return notify('No se pudo actualizar el pago en Supabase.');
+    }
+  }
+
+  const i = db.users.findIndex(x => String(x.id) === String(id));
+  if (i >= 0) db.users[i] = actualizado;
+  if (movimiento) {
+    const j = db.mov.findIndex(x => String(x.id) === String(movimiento.id));
+    if (j >= 0) db.mov[j] = {
+      ...db.mov[j], fecha: actualizado.fecha, valor: actualizado.valor,
+      cuenta: actualizado.cuenta, persona: actualizado.usuario,
+      referencia: actualizado.referencia, descripcion: 'Pago ' + (actualizado.periodo || '')
+    };
+  }
+  saveLocal();
+  render();
+  notify(movimiento ? 'Pago actualizado en el registro, resumen y medio de pago.' : 'Pago actualizado. No se encontró un ingreso asociado en Resumen.');
+}
+window.editarPagoUsuario = editarPagoUsuario;
+
+async function saveConfig() {
+  ensureAccounts();
+  if (sb) {
+    const { error } = await sb.from('config_finanzas').upsert({
+      id: 'default',
+      base: db.base,
+      bank_info: db.bankInfo,
+      updated_at: new Date().toISOString()
+    });
+    if (error) {
+      console.error('Error guardando configuración en Supabase:', error);
+      notify('Error al guardar configuración en Supabase.');
+      return false;
+    }
+  }
+  saveLocal();
+  render();
+  return true;
+}
+
+function buildLoanTag(loanId) {
+  const cleanId = String(loanId ?? '').trim();
+  return cleanId ? `[PRESTAMO:${cleanId}]` : '';
+}
+
+function findRelatedLoanMoves(loan) {
+  if (!loan) return [];
+  const categoriasPrestamo = new Set([
+    'prestamo recibido',
+    'prestamo otorgado',
+    'devolucion de prestamo'
+  ]);
+  const idLoan = String(loan.id ?? '').trim();
+  const refLoan = String(loan.referencia ?? '').trim();
+  const personaLoan = normTexto(loan.persona);
+  const fechaLoan = toIsoDate(loan.fecha);
+  const tagLoan = buildLoanTag(idLoan).toLowerCase();
+
+  return db.mov.filter(m => {
+    const cat = normTexto(m.categoria);
+    const refMov = String(m.referencia ?? '').trim();
+    const descMov = normTexto(m.descripcion);
+
+    if (tagLoan && (refMov.toLowerCase().includes(tagLoan) || descMov.includes(tagLoan))) {
+      return true;
+    }
+
+    if (!categoriasPrestamo.has(cat)) return false;
+
+    if (idLoan && refMov === idLoan) return true;
+    if (refLoan && refMov === refLoan) return true;
+
+    if (!refMov && personaLoan && normTexto(m.persona) === personaLoan && toIsoDate(m.fecha) === fechaLoan) {
+      return true;
+    }
+
+    return false;
+  });
+}
+
+async function abonarPrestamo(id) {
+  const l = db.loans.find(x => String(x.id) === String(id));
+  if (!l) return;
+  const entrada = prompt('Valor de la devolución / abono. Saldo pendiente: ' + money(l.saldo));
+  if (entrada === null) return;
+  const valor = Number(entrada);
+  if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+  if (valor > Number(l.saldo)) return notify('El abono no puede superar el saldo pendiente.');
+
+  const cuentaBase = ['Efectivo','Bancolombia','Nequi'].includes(l.cuenta) ? l.cuenta : 'Efectivo';
+  const opciones = 'Selecciona el medio de pago/recepción:\n1. Efectivo\n2. Bancolombia\n3. Nequi';
+  const seleccion = prompt(opciones, String(({Efectivo:1,Bancolombia:2,Nequi:3})[cuentaBase] || 1));
+  if (seleccion === null) return;
+  const cuenta = ({'1':'Efectivo','2':'Bancolombia','3':'Nequi'})[String(seleccion).trim()];
+  if (!cuenta) return notify('Selecciona 1, 2 o 3 para indicar el medio.');
+  const fecha = prompt('Fecha de la devolución (AAAA-MM-DD):', today());
+  if (fecha === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return notify('La fecha no tiene un formato válido.');
+
+  const saldoAnterior = Number(l.saldo) || 0;
+  const nuevoSaldo = Math.max(0, saldoAnterior - valor);
+  const nuevoEstado = nuevoSaldo === 0 ? 'Pagado' : 'Activo';
+  const abonos = Array.isArray(l.abonos) ? [...l.abonos] : [];
+  const abono = { fecha, valor, cuenta, saldo: nuevoSaldo, tipo: l.tipo === 'Recibido' ? 'Devolución de préstamo recibido' : 'Devolución de préstamo otorgado' };
+  abonos.push(abono);
+
+  if (sb) {
+    const { error } = await sb.from('prestamos').update({ saldo: nuevoSaldo, estado: nuevoEstado, abonos }).eq('id', id);
+    if (error) {
+      console.error('Error actualizando devolución:', error);
+      return notify('No se pudo guardar la devolución en Supabase.');
+    }
+  }
+  l.saldo = nuevoSaldo;
+  l.estado = nuevoEstado;
+  l.abonos = abonos;
+
+  const tag = buildLoanTag(l.id);
+  const baseRef = l.referencia || String(l.id);
+  const movimiento = {
+    tipo: l.tipo === 'Recibido' ? 'Egreso' : 'Ingreso',
+    fecha, valor, cuenta,
+    categoria: 'Devolución de préstamo',
+    persona: l.persona,
+    referencia: tag ? `${baseRef} ${tag}`.trim() : baseRef,
+    descripcion: `${abono.tipo} · préstamo ${l.persona} · saldo restante ${money(nuevoSaldo)}${tag ? ' ' + tag : ''}`
+  };
+  const ok = await addMove(movimiento);
+  if (!ok) {
+    if (sb) {
+      const { error } = await sb.from('prestamos').update({ saldo: saldoAnterior, estado: 'Activo', abonos: abonos.slice(0, -1) }).eq('id', id);
+      if (error) console.error('No fue posible revertir el préstamo tras fallar el movimiento:', error);
+    }
+    l.saldo = saldoAnterior;
+    l.estado = 'Activo';
+    l.abonos = abonos.slice(0, -1);
+    saveLocal(); render();
+    return;
+  }
+  saveLocal(); render();
+  notify('Devolución registrada y cruzada con ingresos/egresos y medio de pago.');
+}
+
+async function eliminarPrestamo(id) {
+  const loan = db.loans.find(x => String(x.id) === String(id));
+  if (!loan) return notify('No se encontró el préstamo seleccionado.');
+
+  const movsRelacionados = findRelatedLoanMoves(loan);
+
+  if (sb) {
+    for (const m of movsRelacionados) {
+      if (m && m.id !== undefined && m.id !== null) {
+        const { error: movErr } = await sb.from('movimientos').delete().eq('id', m.id);
+        if (movErr) {
+          console.error('Error eliminando movimiento cruzado del préstamo en Supabase:', movErr);
+          return notify('No se pudieron eliminar los movimientos contables del préstamo en Supabase.');
+        }
+      }
+    }
+
+    const { error: loanErr } = await sb.from('prestamos').delete().eq('id', id);
+    if (loanErr) {
+      console.error('Error eliminando préstamo en Supabase:', loanErr);
+      return notify('Error al eliminar préstamo en Supabase.');
+    }
+  }
+
+  const idsMovsEliminados = new Set(movsRelacionados.map(m => String(m.id)));
+  db.mov = db.mov.filter(m => !idsMovsEliminados.has(String(m.id)));
+  db.loans = db.loans.filter(x => String(x.id) !== String(id));
+
+  saveLocal();
+  render();
+  notify('Préstamo y movimientos asociados eliminados. Saldos actualizados.');
+}
+
+function renderLoans() {
+  const activos = db.loans.filter(l => l.estado !== 'Pagado' && Number(l.saldo) > 0);
+  const recPend = db.loans
+    .filter(l => l.tipo === 'Recibido' && l.estado !== 'Pagado')
+    .reduce((s, l) => s + (Number(l.saldo) || 0), 0);
+  const otoPend = db.loans
+    .filter(l => l.tipo === 'Otorgado' && l.estado !== 'Pagado')
+    .reduce((s, l) => s + (Number(l.saldo) || 0), 0);
+
+  if ($('#totalRecibido')) $('#totalRecibido').textContent = money(recPend);
+  if ($('#totalOtorgado')) $('#totalOtorgado').textContent = money(otoPend);
+  if ($('#cantidadPrestamos')) $('#cantidadPrestamos').textContent = String(activos.length);
+
+  if ($('#listaLoans')) {
+    $('#listaLoans').innerHTML = db.loans.length
+      ? db.loans.map(l => `<tr>
+          <td>${esc(l.tipo)}</td>
+          <td>${esc(l.persona)}</td>
+          <td>${esc(toIsoDate(l.fecha))}</td>
+          <td>${esc(l.vencimiento ? toIsoDate(l.vencimiento) : '-')}</td>
+          <td>${money(l.valor)}</td>
+          <td>${money(l.saldo)}</td>
+          <td>${esc(l.interes ?? 0)}%</td>
+          <td>${esc(l.cuenta || '-')}</td>
+          <td>${esc(l.estado || 'Activo')}</td>
+          <td>
+            <div class="actions">
+              ${l.estado !== 'Pagado' ? `<button class="btn" onclick="abonarPrestamo('${l.id}')">Registrar devolución / abono</button>` : ''}
+              <button class="danger" onclick="eliminarPrestamo('${l.id}')">Eliminar</button>
+            </div>
+          </td>
+        </tr>`).join('')
+      : `<tr><td colspan="10" class="muted">Sin préstamos registrados.</td></tr>`;
+  }
+  const devoluciones = db.loans.flatMap(l => (Array.isArray(l.abonos) ? l.abonos : []).map(a => ({
+    ...a, persona: l.persona, tipoPrestamo: l.tipo, saldo: a.saldo ?? '',
+    etiqueta: a.tipo || (l.tipo === 'Recibido' ? 'Devolución de préstamo recibido' : 'Devolución de préstamo otorgado')
+  }))).sort((a,b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  if ($('#listaDevoluciones')) {
+    $('#listaDevoluciones').innerHTML = devoluciones.length
+      ? devoluciones.map(a => `<tr><td>${esc(toIsoDate(a.fecha))}</td><td>${esc(a.etiqueta)}</td><td>${esc(a.persona)}</td><td>${esc(a.cuenta || '-')}</td><td>${money(a.valor)}</td><td>${a.saldo === '' ? '-' : money(a.saldo)}</td></tr>`).join('')
+      : `<tr><td colspan="6" class="muted">Todavía no hay devoluciones registradas.</td></tr>`;
+  }
+}
+
+function buscarMovimientoDePagoUsuario(pago) {
+  if (!pago) return null;
+  const fecha = toIsoDate(pago.fecha);
+  const valor = Number(pago.valor) || 0;
+  const cuenta = normTexto(pago.cuenta);
+  const persona = normTexto(pago.usuario);
+  const periodo = normTexto(pago.periodo);
+  return db.mov.find(m =>
+    m.tipo === 'Ingreso' &&
+    normTexto(m.categoria) === 'pago de usuario' &&
+    toIsoDate(m.fecha) === fecha &&
+    (Number(m.valor) || 0) === valor &&
+    normTexto(m.cuenta) === cuenta &&
+    normTexto(m.persona) === persona &&
+    (!periodo || normTexto(m.descripcion).includes(periodo))
+  ) || null;
+}
+
+async function del(arr, id, dbTable) {
+  if (!Array.isArray(db[arr])) return;
+
+  const esPagoUsuario = arr === 'users' && dbTable === 'pagos_usuarios';
+  const pago = esPagoUsuario
+    ? db.users.find(x => String(x.id) === String(id))
+    : null;
+  const movimientoRelacionado = esPagoUsuario
+    ? buscarMovimientoDePagoUsuario(pago)
+    : null;
+
+  if (sb && dbTable) {
+    const { error } = await sb.from(dbTable).delete().eq('id', id);
+    if (error) {
+      console.error('Error eliminando registro:', error);
+      return notify('Error al eliminar en Supabase.');
+    }
+  }
+
+  db[arr] = db[arr].filter(x => String(x.id) !== String(id));
+
+  if (esPagoUsuario && movimientoRelacionado) {
+    if (sb) {
+      const { error } = await sb.from('movimientos').delete().eq('id', movimientoRelacionado.id);
+      if (error) {
+        console.error('El pago fue eliminado, pero no se pudo eliminar su ingreso asociado:', error);
+        saveLocal();
+        render();
+        return notify('El pago se eliminó, pero no se pudo borrar el ingreso asociado en Supabase. Revisa permisos/RLS de movimientos.');
+      }
+    }
+    db.mov = db.mov.filter(m => String(m.id) !== String(movimientoRelacionado.id));
+  }
+
+  saveLocal();
+  render();
+  notify(esPagoUsuario
+    ? (movimientoRelacionado ? 'Pago eliminado del registro, resumen y medio de pago.' : 'Pago eliminado. No se encontró un ingreso asociado para retirar del resumen.')
+    : 'Registro eliminado.');
+}
+
+async function editarEgreso(id) {
+  const movimiento = db.mov.find(m => String(m.id) === String(id) && m.tipo === 'Egreso');
+  if (!movimiento) return notify('No se encontró el egreso seleccionado.');
+
+  const pedir = (etiqueta, actual) => window.prompt(etiqueta, actual ?? '');
+  const fecha = pedir('Fecha del egreso (AAAA-MM-DD):', toIsoDate(movimiento.fecha));
+  if (fecha === null) return;
+  const valorTexto = pedir('Valor del egreso:', movimiento.valor);
+  if (valorTexto === null) return;
+  const valor = Number(String(valorTexto).replace(/[$,.\s]/g, ''));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !Number.isFinite(valor) || valor <= 0) {
+    return notify('Verifica la fecha y el valor. Deben ser válidos y el valor mayor que cero.');
+  }
+  const cuenta = pedir('Medio de pago (Efectivo, Bancolombia, Nequi o Contactar):', movimiento.cuenta || 'Efectivo');
+  if (cuenta === null) return;
+  const categoria = pedir('Categoría del egreso:', movimiento.categoria);
+  if (categoria === null) return;
+  const persona = pedir('Persona / proveedor:', movimiento.persona || '');
+  if (persona === null) return;
+  const referencia = pedir('Referencia:', movimiento.referencia || '');
+  if (referencia === null) return;
+  const descripcion = pedir('Descripción del egreso:', movimiento.descripcion || '');
+  if (descripcion === null) return;
+
+  const cuentasValidas = ['Efectivo', 'Bancolombia', 'Nequi', 'Contactar'];
+  if (!cuentasValidas.includes(cuenta.trim())) return notify('Selecciona un medio de pago válido.');
+  const actualizado = {
+    ...movimiento,
+    fecha,
+    valor,
+    cuenta: cuenta.trim(),
+    categoria: categoria.trim(),
+    persona: persona.trim(),
+    referencia: referencia.trim(),
+    descripcion: descripcion.trim()
+  };
+
+  if (sb) {
+    const { error } = await sb.from('movimientos').update({
+      fecha: actualizado.fecha,
+      valor: actualizado.valor,
+      cuenta: actualizado.cuenta,
+      categoria: actualizado.categoria,
+      persona: actualizado.persona,
+      referencia: actualizado.referencia,
+      descripcion: actualizado.descripcion
+    }).eq('id', id);
+    if (error) {
+      console.error('Error actualizando egreso en Supabase:', error);
+      return notify('No se pudo actualizar el egreso en Supabase.');
+    }
+  }
+
+  const index = db.mov.findIndex(m => String(m.id) === String(id));
+  if (index >= 0) db.mov[index] = actualizado;
+  saveLocal();
+  render();
+  notify('Egreso actualizado. Se actualizaron también el resumen y el saldo del medio de pago.');
+}
+window.editarEgreso = editarEgreso;
+
+function limpiarFiltrosEgresos() {
+  if ($('#egresoDesde')) $('#egresoDesde').value = '';
+  if ($('#egresoHasta')) $('#egresoHasta').value = '';
+  if ($('#egresoCuenta')) $('#egresoCuenta').value = '';
+  if ($('#egresoCategoria')) $('#egresoCategoria').value = '';
+  renderEgresos();
+}
+
+function renderEgresos() {
+  const todosEgresos = db.mov.filter(m => m.tipo === 'Egreso');
+  const mesActual = today().slice(0, 7);
+  const totalMes = todosEgresos
+    .filter(m => toIsoDate(m.fecha).startsWith(mesActual))
+    .reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  const totalHistorico = todosEgresos.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+
+  if ($('#eMes')) $('#eMes').textContent = money(totalMes);
+  if ($('#eHistorico')) $('#eHistorico').textContent = money(totalHistorico);
+  if ($('#eCantidad')) $('#eCantidad').textContent = String(todosEgresos.length);
+
+  const desde = toIsoDate($('#egresoDesde')?.value || '');
+  const hasta = toIsoDate($('#egresoHasta')?.value || '');
+  const cuenta = ($('#egresoCuenta')?.value || '').trim();
+  const categoria = ($('#egresoCategoria')?.value || '').trim();
+
+  const filtrados = todosEgresos.filter(m => {
+    const f = toIsoDate(m.fecha);
+    if (desde && (!f || f < desde)) return false;
+    if (hasta && (!f || f > hasta)) return false;
+    if (cuenta && normalizeAccount(m.cuenta) !== cuenta) return false;
+    if (categoria && m.categoria !== categoria) return false;
+    return true;
+  });
+
+  const totalFiltrado = filtrados.reduce((acc, m) => acc + (Number(m.valor) || 0), 0);
+  if ($('#resumenFiltroEgresos')) {
+    $('#resumenFiltroEgresos').innerHTML = `
+      <span>Egresos filtrados: <strong>${filtrados.length}</strong></span>
+      <span>Total filtrado: <strong class="red">${money(totalFiltrado)}</strong></span>
+    `;
+  }
+
+  if ($('#listaEgresos')) {
+    $('#listaEgresos').innerHTML = filtrados.length
+      ? filtrados.map(m => `<tr>
+          <td>${esc(toIsoDate(m.fecha))}</td>
+          <td>${esc(m.categoria)}</td>
+          <td>${esc(m.persona)}</td>
+          <td>${esc(m.descripcion)}</td>
+          <td>${esc(m.referencia)}</td>
+          <td>${esc(m.cuenta)}</td>
+          <td class="red">${money(m.valor)}</td>
+          <td><div class="actions"><button class="btn" type="button" onclick="editarEgreso('${m.id}')">Editar</button><button class="danger" type="button" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></div></td>
+        </tr>`).join('')
+      : `<tr><td colspan="8" class="muted">No hay egresos registrados con los filtros actuales.</td></tr>`;
+  }
+}
+
+function abrirConsultaMovimientosMedios() {
+  const panel = $('#consultaMovimientosMedios');
+  if (panel) panel.classList.remove('hidden');
+  const boton = $('#btnAbrirConsultaMedios');
+  if (boton) boton.textContent = 'Consulta de movimientos abierta';
+}
+
+function cerrarConsultaMovimientosMedios() {
+  const panel = $('#consultaMovimientosMedios');
+  if (panel) panel.classList.add('hidden');
+  const boton = $('#btnAbrirConsultaMedios');
+  if (boton) boton.textContent = 'Consultar movimientos por fechas';
+}
+
+function renderHistorialIngresosPorMedio() {
+  const desde = toIsoDate($('#histIngresosDesde')?.value || '');
+  const hasta = toIsoDate($('#histIngresosHasta')?.value || '');
+  const cuenta = $('#histIngresosCuenta')?.value || '';
+  const tipo = $('#histIngresosTipo')?.value || '';
+  const filtrados = (db.mov || []).filter(m => {
+    const fecha = toIsoDate(m.fecha);
+    if (!fecha || (desde && fecha < desde) || (hasta && fecha > hasta)) return false;
+    if (cuenta && normalizeAccount(m.cuenta) !== cuenta) return false;
+    if (tipo && m.tipo !== tipo) return false;
+    return true;
+  }).sort((a,b) => toIsoDate(b.fecha).localeCompare(toIsoDate(a.fecha)));
+
+  const cuentas = ['Efectivo', 'Bancolombia', 'Nequi', 'Contactar'];
+  const resumenPorCuenta = Object.fromEntries(cuentas.map(c => [c, {ingresos:0, egresos:0}]));
+  let totalIngresos = 0, totalEgresos = 0;
+  filtrados.forEach(m => {
+    const valor = Number(m.valor) || 0;
+    const acc = normalizeAccount(m.cuenta);
+    if (m.tipo === 'Ingreso') totalIngresos += valor;
+    if (m.tipo === 'Egreso') totalEgresos += valor;
+    if (resumenPorCuenta[acc]) {
+      if (m.tipo === 'Ingreso') resumenPorCuenta[acc].ingresos += valor;
+      if (m.tipo === 'Egreso') resumenPorCuenta[acc].egresos += valor;
+    }
+  });
+  const resumen = $('#resumenIngresosMedios');
+  if (resumen) {
+    const tarjetas = (cuenta ? [cuenta] : cuentas).map(c => {
+      const r = resumenPorCuenta[c];
+      return `<div class="card"><small>${esc(c)} · Ingresos</small><div class="num green">${money(r.ingresos)}</div><small>Egresos: <strong class="red">${money(r.egresos)}</strong></small></div>`;
+    }).join('');
+    resumen.innerHTML = tarjetas + `<div class="card"><small>Movimientos encontrados: ${filtrados.length}</small><div class="num">${money(totalIngresos-totalEgresos)}</div><small>Ingresos: ${money(totalIngresos)} · Egresos: ${money(totalEgresos)}</small></div>`;
+  }
+  const tabla = $('#tablaHistorialIngresosMedios');
+  if (tabla) tabla.innerHTML = filtrados.length ? filtrados.map(m => `<tr>
+    <td>${esc(toIsoDate(m.fecha))}</td><td>${esc(m.tipo || '')}</td><td>${esc(m.categoria || '')}</td>
+    <td>${esc(m.persona || '')}</td><td>${esc(m.descripcion || '')}</td><td>${esc(m.cuenta || 'Sin cuenta')}</td>
+    <td class="${m.tipo === 'Egreso' ? 'red' : 'green'}"><strong>${money(m.valor)}</strong></td>
+  </tr>`).join('') : '<tr><td colspan="7" class="muted">No se encontraron movimientos para los filtros seleccionados.</td></tr>';
+  const pie = $('#pieHistorialIngresosMedios');
+  if (pie) pie.innerHTML = filtrados.length ? `<tr><th colspan="6">Total neto del período</th><th>${money(totalIngresos-totalEgresos)}</th></tr>` : '';
+}
+
+function limpiarFiltroHistorialIngresos() {
+  if ($('#histIngresosDesde')) $('#histIngresosDesde').value = '';
+  if ($('#histIngresosHasta')) $('#histIngresosHasta').value = '';
+  if ($('#histIngresosCuenta')) $('#histIngresosCuenta').value = '';
+  if ($('#histIngresosTipo')) $('#histIngresosTipo').value = '';
+  const tabla = $('#tablaHistorialIngresosMedios');
+  if (tabla) tabla.innerHTML = '<tr><td colspan="7" class="muted">Selecciona las fechas y presiona Buscar movimientos.</td></tr>';
+  const resumen = $('#resumenIngresosMedios');
+  if (resumen) resumen.innerHTML = '';
+  const pie = $('#pieHistorialIngresosMedios');
+  if (pie) pie.innerHTML = '';
+}
+
+function render() {
+  let b = balances();
+  let month = today().slice(0, 7);
+  let ms = db.mov.filter(m => toIsoDate(m.fecha).startsWith(month));
+  let inc = ms.filter(m => m.tipo === 'Ingreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
+  let out = ms.filter(m => m.tipo === 'Egreso').reduce((a, m) => a + (Number(m.valor) || 0), 0);
+
+  $('#kIngresos').textContent = money(inc);
+  $('#kEgresos').textContent = money(out);
+  $('#kResultado').textContent = money(inc - out);
+  $('#kSaldo').textContent = money(Object.values(b).reduce((a, n) => a + (Number(n) || 0), 0));
+
+  $('#saldos').innerHTML = Object.entries(b)
+    .map(([k, v]) => `<div class="card"><small>${esc(k)}</small><div class="num">${money(v)}</div></div>`)
+    .join('');
+
+  $('#ultimos').innerHTML = db.mov.slice(0, 8)
+    .map(m => `<tr>
+      <td>${esc(toIsoDate(m.fecha))}</td>
+      <td>${esc(m.tipo)}</td>
+      <td>${esc(m.descripcion || m.categoria)}</td>
+      <td>${esc(m.cuenta)}</td>
+      <td class="${m.tipo === 'Ingreso' ? 'green' : 'red'}">${money(m.valor)}</td>
+    </tr>`).join('') || '<tr><td colspan="5">Sin movimientos todavía.</td></tr>';
+
+  $('#listaMov').innerHTML = db.mov
+    .map(m => `<tr>
+      <td>${esc(toIsoDate(m.fecha))}</td>
+      <td>${esc(m.tipo)}</td>
+      <td>${esc(m.categoria)}</td>
+      <td>${esc(m.persona)}</td>
+      <td>${esc(m.descripcion)}</td>
+      <td>${esc(m.cuenta)}</td>
+      <td>${money(m.valor)}</td>
+      <td><button class="danger" onclick="del('mov','${m.id}','movimientos')">Eliminar</button></td>
+    </tr>`).join('');
+
+  renderUsuarios();
+  renderHistorialIngresosPorMedio();
+
+  $('#listaPay').innerHTML = db.pay
+    .map(p => `<tr>
+      <td>${esc(toIsoDate(p.fecha))}</td>
+      <td>${esc(p.trabajador)}</td>
+      <td>${esc(p.concepto)}</td>
+      <td>${esc(p.periodo)}</td>
+      <td>${esc(p.cuenta)}</td>
+      <td>${money(p.valor)}</td>
+      <td><button class="danger" onclick="del('pay','${p.id}','nomina')">Eliminar</button></td>
+    </tr>`).join('');
+
+  renderLoans();
+  renderBankInfo();
+  renderEgresos();
+}
+
+function copiarDato(texto) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(texto)
+        .then(() => notify('Copiado: ' + texto))
+        .catch(() => fallbackCopy(texto));
+    } else {
+      fallbackCopy(texto);
+    }
+  } catch (err) {
+    fallbackCopy(texto);
+  }
+}
+
+function fallbackCopy(texto) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    notify('Copiado: ' + texto);
+  } catch (err) {
+    prompt('Copia la información:', texto);
+  }
+}
+
+function getBankRows() {
+  const info = Object.assign({ ...defaultBankInfo }, db.bankInfo || {});
+  const titularTexto = `${info.titular || 'INTERSIBUNDOY TV S.A.S'}${info.nit ? ' (NIT ' + info.nit + ')' : ''}`;
+  return {
+    nequi: {
+      key: 'nequi',
+      canal: 'Nequi',
+      resumen: `${info.nequiNumero ? 'Nro. ' + info.nequiNumero : 'Sin número configurado'} · ${info.titular || 'INTERSIBUNDOY TV S.A.S'}`,
+      dato: `Billetera Nequi: ${info.nequiNumero || 'No configurado'}`,
+      detalle: titularTexto,
+      nota: info.nequiNota || 'Transferencia inmediata',
+      copiar: `Nequi: ${info.nequiNumero || 'No configurado'} | Titular: ${titularTexto}${info.nequiNota ? ' | ' + info.nequiNota : ''}`
+    },
+    bancolombia: {
+      key: 'bancolombia',
+      canal: 'Bancolombia',
+      resumen: `${info.bancolombiaTipo || 'Cuenta de Ahorros'} · ${info.bancolombiaCuenta || 'Sin cuenta configurada'}`,
+      dato: `${info.bancolombiaTipo || 'Cuenta de Ahorros'}: ${info.bancolombiaCuenta || 'No configurada'}`,
+      detalle: titularTexto,
+      nota: info.bancolombiaNota || 'Transferencia / consignación',
+      copiar: `Bancolombia (${info.bancolombiaTipo || 'Cuenta de Ahorros'}): ${info.bancolombiaCuenta || 'No configurada'} | Titular: ${titularTexto}${info.bancolombiaNota ? ' | ' + info.bancolombiaNota : ''}`
+    },
+    contactar: {
+      key: 'contactar',
+      canal: 'Contactar',
+      resumen: `${info.contactarBanco || 'Cuenta de Ahorros'} · ${info.contactarCuenta || 'Sin cuenta configurada'}`,
+      dato: `${info.contactarBanco || 'Cuenta de Ahorros'}: ${info.contactarCuenta || 'No configurada'}`,
+      detalle: titularTexto,
+      nota: info.contactarNota || 'Cuenta adicional Contactar',
+      copiar: `Cuenta Contactar (${info.contactarBanco || 'Cuenta de Ahorros'}): ${info.contactarCuenta || 'No configurada'} | Titular: ${titularTexto}${info.contactarNota ? ' | ' + info.contactarNota : ''}`
+    }
+  };
+}
+
+function copiarCuenta(tipo) {
+  const bankMap = getBankRows();
+  const item = bankMap[tipo];
+  if (item) copiarDato(item.copiar);
+}
+
+function prepararIngresoCuenta(cuenta) {
+  const sel = $('#cuentaDepositoSelect');
+  if (sel) sel.value = cuenta;
+  const form = $('#agregarDineroCuentaForm');
+  if (form) {
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const valInput = form.querySelector('input[name="valor"]');
+    if (valInput) valInput.focus();
+  }
+}
+
+function renderBankInfo() {
+  ensureAccounts();
+  const b = balances();
+  const info = Object.assign({ ...defaultBankInfo }, db.bankInfo || {});
+  const form = $('#bankInfoForm');
+  if (form) {
+    Object.keys(defaultBankInfo).forEach(k => {
+      if (form.elements[k]) form.elements[k].value = info[k] || '';
+    });
+  }
+  const saldoForm = $('#saldoForm');
+  if (saldoForm) {
+    ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'].forEach(k => {
+      if (saldoForm.elements[k]) saldoForm.elements[k].value = db.base[k] ?? 0;
+    });
+  }
+  if ($('#saldoCardNequi')) $('#saldoCardNequi').textContent = money(b.Nequi || 0);
+  if ($('#saldoCardBancolombia')) $('#saldoCardBancolombia').textContent = money(b.Bancolombia || 0);
+  if ($('#saldoCardContactar')) $('#saldoCardContactar').textContent = money(b.Contactar || 0);
+
+  const bankMap = getBankRows();
+  if ($('#cardNequiResumen')) $('#cardNequiResumen').textContent = bankMap.nequi.resumen;
+  if ($('#cardBancolombiaResumen')) $('#cardBancolombiaResumen').textContent = bankMap.bancolombia.resumen;
+  if ($('#cardContactarResumen')) $('#cardContactarResumen').textContent = bankMap.contactar.resumen;
+
+  const rows = [bankMap.nequi, bankMap.bancolombia, bankMap.contactar];
+  if ($('#listaCuentasBancarias')) {
+    $('#listaCuentasBancarias').innerHTML = rows
+      .map(r => `<tr>
+        <td><strong>${esc(r.canal)}</strong></td>
+        <td>${esc(r.dato)}</td>
+        <td>${esc(r.detalle)}</td>
+        <td>${esc(r.nota)}</td>
+        <td><button class="btn" onclick="copiarDato(${JSON.stringify(r.copiar)})">Copiar</button></td>
+      </tr>`).join('');
+  }
+}
+
+function informe() {
+  let a = toIsoDate($('#desde').value);
+  let z = toIsoDate($('#hasta').value);
+  let arr = db.mov.filter(m => {
+    const f = toIsoDate(m.fecha);
+    return (!a || f >= a) && (!z || f <= z);
+  });
+  let i = arr.filter(m => m.tipo === 'Ingreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  let o = arr.filter(m => m.tipo === 'Egreso').reduce((s, m) => s + (Number(m.valor) || 0), 0);
+  $('#resultadoInforme').innerHTML = `
+    <h3>Ingresos: ${money(i)}</h3>
+    <h3>Egresos: ${money(o)}</h3>
+    <h2>Resultado: ${money(i - o)}</h2>
+    <p>${arr.length} movimientos encontrados.</p>
+  `;
+}
+
+function download(name, content, type) {
+  let a = document.createElement('a');
+  let u = URL.createObjectURL(new Blob([content], { type }));
+  a.href = u;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(u);
+}
+
+function backup() {
+  download('respaldo_control_financiero_isp.json', JSON.stringify(db, null, 2), 'application/json');
+}
+
+function restore(e) {
+  let f = e.target.files[0];
+  if (!f) return;
+  let r = new FileReader();
+  r.onload = () => {
+    try {
+      let d = JSON.parse(r.result);
+      if (!d || !Array.isArray(d.mov) || !d.base) throw new Error('Formato inválido');
+      db = Object.assign(createEmptyDb(), d);
+      saveLocal();
+      render();
+      notify('Respaldo restaurado correctamente.');
+    } catch (err) {
+      notify('Archivo de respaldo no válido.');
+    }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+}
+
+function exportCSV() {
+  let rows = [
+    ['Fecha', 'Tipo', 'Categoría', 'Persona', 'Descripción', 'Cuenta', 'Valor'],
+    ...db.mov.map(m => [toIsoDate(m.fecha), m.tipo, m.categoria, m.persona, m.descripcion, m.cuenta, m.valor])
+  ];
+  let csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\n');
+  download('movimientos_isp.csv', '\ufeff' + csv, 'text/csv;charset=utf-8');
+}
+
+function borrarTodo() {
+  if (!confirm('¿Deseas borrar todos los datos locales de este navegador?')) return;
+  db = createEmptyDb();
+  userDateFilter = { desde: '', hasta: '', nombre: '', active: false };
+  if ($('#userDesde')) $('#userDesde').value = '';
+  if ($('#userHasta')) $('#userHasta').value = '';
+  if ($('#userNombre')) $('#userNombre').value = '';
+  saveLocal();
+  render();
+  notify('Todos los registros locales han sido borrados.');
+}
+
+function abrirSelectorExcel() {
+  const input = $('#excelFileInput');
+  if (!input) return notify('No se encontró el selector de archivos.');
+  input.value = '';
+  input.click();
+}
+
+function normalizeImportedDate(val) {
+  if (!val) return today();
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return val.toISOString().slice(0, 10);
+  }
+  if (typeof val === 'number' && Number.isFinite(val) && val > 20000 && val < 80000) {
+    const d = new Date(Math.floor(val - 25569) * 86400 * 1000);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  const iso = toIsoDate(val);
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : today();
+}
+
+function normalizeImportedNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? Math.round(val) : NaN;
+  if (val === null || val === undefined) return NaN;
+  let s = String(val).replace(/cop|\$/gi, '').trim();
+  if (!s) return NaN;
+
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    s = s.replace(/,/g, '');
+  } else {
+    s = s.replace(/\s+/g, '').replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n) : NaN;
+}
+
+function normalizeTipoImport(tipoRaw, categoriaRaw, sheetName) {
+  const t = normKey(tipoRaw);
+  if (t.startsWith('egr') || t.includes('salida') || t.includes('gasto') || t.includes('nomina')) {
+    return 'Egreso';
+  }
+  if (t.startsWith('ing') || t.includes('entrada') || t.includes('recaudo') || t.includes('abono')) {
+    return 'Ingreso';
+  }
+  if (normKey(sheetName).includes('egreso')) return 'Egreso';
+  const c = normKey(categoriaRaw);
+  if (c.includes('pago de usuario') || c.includes('usuario')) return 'Ingreso';
+  return 'Ingreso';
+}
+
+function pickField(rowMap, aliases) {
+  for (const alias of aliases) {
+    const key = normKey(alias);
+    if (Object.prototype.hasOwnProperty.call(rowMap, key)) {
+      const v = rowMap[key];
+      if (v !== undefined && v !== null && String(v).trim() !== '') return v;
+    }
+  }
+  return '';
+}
+
+async function handleExcelImport(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  try {
+    notify('Leyendo archivo...');
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+
+    const movBatch = [];
+    const userBatch = [];
+    let skipped = 0;
+
+    for (const sheetName of workbook.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+      for (const r of rows) {
+        const rMap = {};
+        Object.entries(r).forEach(([k, v]) => {
+          const nk = normKey(k);
+          if (nk && !(nk in rMap)) rMap[nk] = v;
+        });
+
+        if (Object.values(rMap).every(v => String(v ?? '').trim() === '')) continue;
+
+        const val = normalizeImportedNumber(pickField(rMap, ['valor', 'valor cop', 'valor recibido', 'monto', 'total', 'abono']));
+        if (!Number.isFinite(val) || val <= 0) {
+          skipped++;
+          continue;
+        }
+
+        const f = normalizeImportedDate(pickField(rMap, ['fecha', 'dia']));
+        const acc = normalizeAccount(pickField(rMap, ['cuenta', 'medio', 'banco'])) || 'Bancolombia';
+        const usr = String(pickField(rMap, ['usuario', 'cliente', 'abonado', 'suscriptor']) || '').trim();
+        const tipoRaw = pickField(rMap, ['tipo', 'movimiento', 'clase']);
+        const catRaw = String(pickField(rMap, ['categoria', 'rubro', 'concepto']) || 'Otro').trim() || 'Otro';
+        const refVal = String(pickField(rMap, ['referencia', 'comprobante', 'factura']) || '').trim();
+        const perVal = String(pickField(rMap, ['periodo', 'mes']) || '').trim();
+        const tipoClean = normKey(tipoRaw);
+
+        if ((usr || normKey(sheetName).includes('usuario')) && !tipoClean.startsWith('egr')) {
+          const userRow = {
+            id: uid(),
+            fecha: f,
+            usuario: usr || 'Usuario',
+            codigo: String(pickField(rMap, ['codigo', 'identificacion', 'id']) || '').trim(),
+            periodo: perVal,
+            valor: val,
+            cuenta: acc,
+            referencia: refVal
+          };
+          userBatch.push(userRow);
+
+          movBatch.push({
+            id: uid(),
+            tipo: 'Ingreso',
+            fecha: f,
+            valor: val,
+            cuenta: acc,
+            categoria: 'Pago de usuario',
+            persona: userRow.usuario,
+            referencia: refVal,
+            descripcion: perVal ? ('Pago ' + perVal) : 'Pago de usuario importado'
+          });
+        } else {
+          const tipoNorm = normalizeTipoImport(tipoRaw, catRaw, sheetName);
+          movBatch.push({
+            id: uid(),
+            tipo: tipoNorm,
+            fecha: f,
+            valor: val,
+            cuenta: acc,
+            categoria: catRaw,
+            persona: String(pickField(rMap, ['persona', 'proveedor', 'beneficiario', 'trabajador']) || usr).trim(),
+            referencia: refVal,
+            descripcion: String(pickField(rMap, ['descripcion', 'detalle', 'observacion']) || perVal || catRaw).trim()
+          });
+        }
+      }
+    }
+
+    if (!movBatch.length && !userBatch.length) {
+      return notify('No se encontraron filas válidas para importar.');
+    }
+
+    if (sb) {
+      if (userBatch.length) {
+        const cleanUsers = userBatch.map(({ id, ...rest }) => rest);
+        const { error: uErr } = await sb.from('pagos_usuarios').insert(cleanUsers);
+        if (uErr) throw uErr;
+      }
+      if (movBatch.length) {
+        const cleanMovs = movBatch.map(({ id, ...rest }) => rest);
+        const { error: mErr } = await sb.from('movimientos').insert(cleanMovs);
+        if (mErr) throw mErr;
+      }
+      await loadInitialDb();
+    } else {
+      db.users.unshift(...userBatch);
+      db.mov.unshift(...movBatch);
+      saveLocal();
+      render();
+    }
+
+    if ($('#resumenImportacionExcel')) {
+      $('#resumenImportacionExcel').innerHTML = `
+        <div class="import-summary">
+          <strong>Importación completada (${esc(file.name)}):</strong>
+          <ul>
+            <li>Movimientos importados: <strong>${movBatch.length}</strong></li>
+            <li>Pagos de usuarios importados: <strong>${userBatch.length}</strong></li>
+            <li>Filas omitidas por valor inválido: <strong>${skipped}</strong></li>
+          </ul>
+        </div>
+      `;
+    }
+
+    notify(`Importación exitosa: ${movBatch.length} movimiento(s) cargados.`);
+  } catch (err) {
+    console.error('Error importando:', err);
+    notify('Error al procesar o guardar el archivo Excel/CSV.');
+  } finally {
+    event.target.value = '';
+  }
+}
+
+function abrirImportarEgresos() {
+  const input = $('#excelEgresosInput');
+  if (!input) return notify('No se encontró el selector de archivos de egresos.');
+  input.value = '';
+  input.click();
+}
+
+async function handleImportEgresos(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    event.target.value = '';
+    return notify('No se pudo cargar la librería de Excel.');
+  }
+
+  try {
+    notify('Leyendo archivo de egresos...');
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array', cellDates: true });
+    const batch = [];
+    let skipped = 0;
+
+    for (const sheetName of workbook.SheetNames) {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+      for (const row of rows) {
+        const rowMap = {};
+        Object.entries(row).forEach(([key, value]) => {
+          const normalized = normKey(key);
+          if (normalized && !(normalized in rowMap)) rowMap[normalized] = value;
+        });
+        if (Object.values(rowMap).every(value => String(value ?? '').trim() === '')) continue;
+
+        const value = normalizeImportedNumber(pickField(rowMap, [
+          'valor', 'valor cop', 'monto', 'total', 'egreso', 'valor egreso'
+        ]));
+        if (!Number.isFinite(value) || value <= 0) {
+          skipped++;
+          continue;
+        }
+
+        const category = String(pickField(rowMap, [
+          'categoria', 'rubro', 'concepto', 'tipo de gasto'
+        ]) || 'Otro').trim();
+        batch.push({
+          tipo: 'Egreso',
+          fecha: normalizeImportedDate(pickField(rowMap, ['fecha', 'dia'])),
+          valor: value,
+          cuenta: normalizeAccount(pickField(rowMap, ['cuenta', 'medio', 'banco'])) || 'Bancolombia',
+          categoria: category,
+          persona: String(pickField(rowMap, [
+            'persona', 'proveedor', 'beneficiario', 'trabajador', 'tercero'
+          ]) || '').trim(),
+          referencia: String(pickField(rowMap, [
+            'referencia', 'comprobante', 'factura', 'numero de factura'
+          ]) || '').trim(),
+          descripcion: String(pickField(rowMap, [
+            'descripcion', 'detalle', 'observacion', 'observaciones'
+          ]) || category).trim()
+        });
+      }
+    }
+
+    if (!batch.length) {
+      return notify('No se encontraron egresos válidos. Verifica que el Excel tenga columnas de fecha y valor.');
+    }
+
+    if (sb) {
+      const { error } = await sb.from('movimientos').insert(batch);
+      if (error) throw error;
+      await loadInitialDb();
+    } else {
+      db.mov.unshift(...batch.map(item => ({ ...item, id: uid() })));
+      saveLocal();
+      render();
+    }
+
+    const summary = $('#resumenImportacionEgresos');
+    if (summary) {
+      summary.innerHTML = `
+        <div class="import-summary">
+          <strong>Importación de egresos completada (${esc(file.name)}):</strong>
+          <ul>
+            <li>Egresos importados: <strong>${batch.length}</strong></li>
+            <li>Filas omitidas por valor inválido: <strong>${skipped}</strong></li>
+            <li>Total importado: <strong>${money(batch.reduce((sum, item) => sum + item.valor, 0))}</strong></li>
+          </ul>
+        </div>`;
+    }
+    notify(`Se importaron ${batch.length} egreso(s) correctamente.`);
+  } catch (error) {
+    console.error('Error importando egresos:', error);
+    notify('No se pudieron importar los egresos. Revisa el formato del archivo y la conexión.');
+  } finally {
+    if (event?.target) event.target.value = '';
+  }
+}
+
+function initApp() {
+  document.querySelectorAll('form input[type=date]').forEach(x => {
+    if (!x.value) x.value = today();
+  });
+
+  document.querySelectorAll('nav button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+      document.querySelectorAll('section').forEach(x => x.classList.toggle('hidden', x.id !== b.dataset.tab));
+    };
+  });
+
+  if ($('#movForm')) {
+    $('#movForm').onsubmit = async e => {
+      e.preventDefault();
+      let m = Object.fromEntries(new FormData(e.target));
+      m.valor = Number(m.valor);
+      if (!Number.isFinite(m.valor) || m.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+      const ok = await addMove(m);
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Movimiento guardado correctamente.');
+    };
+  }
+
+  if ($('#userForm')) {
+    $('#userForm').onsubmit = async e => {
+      e.preventDefault();
+      let u = Object.fromEntries(new FormData(e.target));
+      u.valor = Number(u.valor);
+      if (!Number.isFinite(u.valor) || u.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+      const localUser = { ...u, id: uid() };
+      if (sb) {
+        const payload = { ...localUser };
+        delete payload.id;
+        const { data, error } = await sb.from('pagos_usuarios').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando pago de usuario en Supabase:', {
+            code: error.code, message: error.message, details: error.details, hint: error.hint
+          });
+          const detalle = [
+            error.message || 'Error desconocido',
+            error.details ? 'Detalle: ' + error.details : '',
+            error.hint ? 'Ayuda: ' + error.hint : '',
+            error.code ? 'Código: ' + error.code : ''
+          ].filter(Boolean).join(' | ');
+          return notify('Supabase rechazó el pago: ' + detalle);
+        }
+        db.users.unshift(data || localUser);
+      } else {
+        db.users.unshift(localUser);
+      }
+
+      await addMove({
+        tipo: 'Ingreso',
+        fecha: u.fecha,
+        valor: u.valor,
+        cuenta: u.cuenta,
+        categoria: 'Pago de usuario',
+        persona: u.usuario,
+        referencia: u.referencia,
+        descripcion: 'Pago ' + (u.periodo || '')
+      });
+
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Pago de usuario registrado.');
+    };
+  }
+
+  if ($('#payForm')) {
+    $('#payForm').onsubmit = async e => {
+      e.preventDefault();
+      let p = Object.fromEntries(new FormData(e.target));
+      p.valor = Number(p.valor);
+      if (!Number.isFinite(p.valor) || p.valor <= 0) return notify('Ingresa un valor válido mayor a 0.');
+
+      const localPay = { ...p, id: uid() };
+      if (sb) {
+        const payload = { ...localPay };
+        delete payload.id;
+        const { data, error } = await sb.from('nomina').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando nómina:', error);
+          return notify('Error al registrar nómina en Supabase.');
+        }
+        db.pay.unshift(data || localPay);
+      } else {
+        db.pay.unshift(localPay);
+      }
+
+      await addMove({
+        tipo: 'Egreso',
+        fecha: p.fecha,
+        valor: p.valor,
+        cuenta: p.cuenta,
+        categoria: 'Nómina',
+        persona: p.trabajador,
+        referencia: '',
+        descripcion: (p.concepto || '') + (p.periodo ? ' - ' + p.periodo : '')
+      });
+
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Pago de nómina registrado.');
+    };
+  }
+
+  if ($('#saldoForm')) {
+    $('#saldoForm').onsubmit = async e => {
+      e.preventDefault();
+      let f = new FormData(e.target);
+      db.base = {
+        Bancolombia: Number(f.get('Bancolombia') || 0),
+        Nequi: Number(f.get('Nequi') || 0),
+        Contactar: Number(f.get('Contactar') || 0),
+        Efectivo: Number(f.get('Efectivo') || 0)
+      };
+      const ok = await saveConfig();
+      if (ok) notify('Saldos iniciales guardados.');
+    };
+  }
+
+  if ($('#transferForm')) {
+    $('#transferForm').onsubmit = async e => {
+      e.preventDefault();
+      let t = Object.fromEntries(new FormData(e.target));
+      t.valor = Number(t.valor);
+      if (!Number.isFinite(t.valor) || t.valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      if (t.desde === t.hacia) return notify('Selecciona cuentas diferentes.');
+      if ((balances()[t.desde] || 0) < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
+
+      const localTrans = { ...t, id: uid() };
+      if (sb) {
+        const payload = { ...localTrans };
+        delete payload.id;
+        const { data, error } = await sb.from('traslados').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando traslado:', error);
+          return notify('Error al registrar traslado en Supabase.');
+        }
+        db.trans.unshift(data || localTrans);
+      } else {
+        db.trans.unshift(localTrans);
+      }
+
+      saveLocal();
+      render();
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Traslado registrado.');
+    };
+  }
+
+  if ($('#loanForm')) {
+    $('#loanForm').onsubmit = async e => {
+      e.preventDefault();
+      let l = Object.fromEntries(new FormData(e.target));
+      l.valor = Number(l.valor);
+      l.saldo = l.valor;
+      l.interes = Number(l.interes) || 0;
+      l.vencimiento = l.vencimiento || null;
+      l.estado = 'Activo';
+      l.abonos = [];
+      l.cuenta = normalizeAccount(l.cuenta) || 'Efectivo';
+      l.id = uid();
+
+      if (sb) {
+        const payload = { ...l };
+        delete payload.id;
+        const { data, error } = await sb.from('prestamos').insert([payload]).select().single();
+        if (error) {
+          console.error('Error registrando préstamo:', error);
+          return notify('Error al registrar préstamo en Supabase. Verifica que la tabla prestamos permita el campo cuenta.');
+        }
+        l = data || l;
+      }
+      db.loans.unshift(l);
+
+      const tag = buildLoanTag(l.id);
+      const baseRef = l.referencia || String(l.id);
+      const movimientoOk = await addMove({
+        tipo: l.tipo === 'Recibido' ? 'Ingreso' : 'Egreso',
+        fecha: l.fecha,
+        valor: l.valor,
+        cuenta: l.cuenta,
+        categoria: l.tipo === 'Recibido' ? 'Préstamo recibido' : 'Préstamo otorgado',
+        persona: l.persona,
+        referencia: tag ? `${baseRef} ${tag}`.trim() : baseRef,
+        descripcion: `${l.tipo === 'Recibido' ? 'Ingreso por préstamo recibido' : 'Desembolso de préstamo otorgado'} · ${l.persona}${tag ? ' ' + tag : ''}`
+      });
+      if (!movimientoOk) {
+        db.loans = db.loans.filter(x => String(x.id) !== String(l.id));
+        if (sb && l.id) {
+          const { error } = await sb.from('prestamos').delete().eq('id', l.id);
+          if (error) console.error('No fue posible revertir el préstamo:', error);
+        }
+        saveLocal(); render();
+        return;
+      }
+
+      saveLocal();
+      render();
+      e.target.reset();
+      e.target.fecha.value = today();
+      e.target.interes.value = 0;
+      notify('Préstamo registrado y cruzado con el movimiento de la cuenta seleccionada.');
+    };
+  }
+
+  if ($('#egresoForm')) {
+    $('#egresoForm').onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const valor = Number(data.valor);
+      if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      const ok = await addMove({
+        tipo: 'Egreso',
+        fecha: data.fecha || today(),
+        valor,
+        cuenta: data.cuenta || 'Bancolombia',
+        categoria: data.categoria || 'Otro',
+        persona: data.persona || '',
+        referencia: data.referencia || '',
+        descripcion: data.descripcion || ('Egreso - ' + (data.categoria || 'Otro'))
+      });
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      notify('Egreso registrado correctamente.');
+    };
+  }
+
+  if ($('#bankInfoForm')) {
+    $('#bankInfoForm').onsubmit = async e => {
+      e.preventDefault();
+      db.bankInfo = Object.assign({ ...defaultBankInfo }, db.bankInfo, Object.fromEntries(new FormData(e.target)));
+      const ok = await saveConfig();
+      if (ok) notify('Cuentas bancarias guardadas.');
+    };
+  }
+
+  if ($('#agregarDineroCuentaForm')) {
+    $('#agregarDineroCuentaForm').onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      const valor = Number(data.valor);
+      if (!Number.isFinite(valor) || valor <= 0) return notify('Ingresa un valor mayor a 0.');
+      const cuenta = data.cuenta || 'Nequi';
+      const ok = await addMove({
+        tipo: 'Ingreso',
+        fecha: data.fecha || today(),
+        valor,
+        cuenta,
+        categoria: data.categoria || 'Ingreso de caja / recaudo',
+        persona: data.persona || '',
+        referencia: data.referencia || '',
+        descripcion: data.descripcion || ('Ingreso directo a ' + cuenta)
+      });
+      if (!ok) return;
+      e.target.reset();
+      e.target.fecha.value = today();
+      if ($('#cuentaDepositoSelect')) $('#cuentaDepositoSelect').value = cuenta;
+      notify('Dinero agregado a ' + cuenta + ' por ' + money(valor) + '.');
+    };
+  }
+
+  ['#userDesde', '#userHasta', '#userNombre'].forEach(sel => {
+    const el = $(sel);
+    if (el) {
+      el.addEventListener('change', buscarPagosUsuarios);
+      el.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          buscarPagosUsuarios();
+        }
+      });
+    }
+  });
+
+  if ($('#btnBuscarUsuarios')) {
+    $('#btnBuscarUsuarios').addEventListener('click', buscarPagosUsuarios);
+  }
+  if ($('#btnBuscarNombre')) {
+    $('#btnBuscarNombre').addEventListener('click', buscarPagosUsuarios);
+  }
+  if ($('#btnLimpiarUsuarios')) {
+    $('#btnLimpiarUsuarios').addEventListener('click', limpiarBusquedaUsuarios);
+  }
+
+  loadInitialDb();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}
+</script>
+</body>
+</html>
