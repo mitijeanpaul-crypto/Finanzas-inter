@@ -48,12 +48,34 @@ th{background:#f1f5f9;color:#334155}
 .import-summary{background:#f0fdf4;border:1px solid #bbf7d0;border-left:4px solid #16834a;border-radius:10px;padding:12px 14px;margin-top:14px;color:#14532d;font-size:13px}
 .import-summary ul{margin:8px 0 0;padding-left:18px}
 .toast-msg{position:fixed;right:20px;bottom:20px;max-width:380px;background:#10243a;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 8px 24px #10243a33;font-size:13px;z-index:999}
-#appShell{display:block}
+
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(135deg,#10243a,#1769aa)}
+.login-card{width:min(430px,100%);background:#fff;border-radius:18px;padding:30px;box-shadow:0 18px 55px #06162955}
+.login-brand{text-align:center;margin-bottom:24px}.login-brand h1{font-size:22px;color:#10243a;margin:0 0 8px}.login-brand p{margin:0;color:#64748b;font-size:13px}
+.login-card h2{margin:0 0 18px;color:#10243a}.login-card label{margin:12px 0}.login-card button{width:100%;margin-top:12px}.login-error{display:none;margin-top:12px;padding:10px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:13px}.login-help{font-size:12px;color:#64748b;line-height:1.5;margin-top:16px}
+#appShell{display:none}
 
 @media(max-width:600px){.wrap{padding:12px}header{padding:18px}.num{font-size:22px}}
 </style>
 </head>
 <body>
+<section id="loginScreen" class="login-screen">
+  <div class="login-card">
+    <div class="login-brand">
+      <h1>INTERSIBUNDOY TV S.A.S</h1>
+      <p>Sistema de gestión financiera</p>
+    </div>
+    <h2>Iniciar sesión</h2>
+    <form id="loginForm">
+      <label>Correo electrónico<input id="loginEmail" type="email" autocomplete="username" required placeholder="usuario@empresa.com"></label>
+      <label>Contraseña<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Ingresa tu contraseña"></label>
+      <button type="submit" class="primary" id="loginButton">Ingresar</button>
+    </form>
+    <button type="button" class="btn" id="resetPasswordButton">¿Olvidaste tu contraseña?</button>
+    <div id="loginError" class="login-error" role="alert"></div>
+    <p class="login-help">El acceso es administrado por Supabase. El administrador debe crear las cuentas autorizadas desde Authentication en el panel de Supabase.</p>
+  </div>
+</section>
 <div id="appShell">
 <header>
   <div>
@@ -64,6 +86,7 @@ th{background:#f1f5f9;color:#334155}
     <button type="button" class="primary" onclick="abrirSelectorExcel()">Importar Excel</button>
     <button type="button" onclick="exportCSV()">Exportar movimientos CSV</button>
     <button type="button" class="danger" onclick="limpiarTodosLosDatos()">Eliminar todos los datos</button>
+    <button type="button" onclick="cerrarSesion()">Cerrar sesión</button>
     <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" onchange="handleExcelImport(event)" hidden>
   </div>
 </header>
@@ -661,6 +684,7 @@ async function loadInitialDb() {
 
 let limpiezaEnCurso = false;
 
+// Borra los registros del sistema tanto en Supabase como en el almacenamiento local.
 async function limpiarTodosLosDatos() {
   if (limpiezaEnCurso) return;
 
@@ -709,32 +733,6 @@ async function limpiarTodosLosDatos() {
   }
 }
 
-function normTexto(v) {
-  return String(v ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
-
-function normKey(key) {
-  return String(key ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function normalizeAccount(val) {
-  const clean = normKey(val);
-  if (clean.includes('nequi')) return 'Nequi';
-  if (clean.includes('bancolombia') || clean.includes('ahorro') || clean.includes('corriente')) return 'Bancolombia';
-  if (clean.includes('contactar')) return 'Contactar';
-  if (clean.includes('efectivo') || clean.includes('caja')) return 'Efectivo';
-  return String(val ?? '').trim();
-}
-
 function ensureAccounts() {
   const accs = ['Bancolombia', 'Nequi', 'Contactar', 'Efectivo'];
   db.base = db.base || {};
@@ -747,21 +745,14 @@ function balances() {
   ensureAccounts();
   let x = { ...db.base };
   db.mov.forEach(m => {
-    const acc = normalizeAccount(m.cuenta) || 'Efectivo';
-    if (typeof x[acc] !== 'number') x[acc] = 0;
-    x[acc] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
+    if (typeof x[m.cuenta] !== 'number') x[m.cuenta] = 0;
+    x[m.cuenta] += (m.tipo === 'Ingreso' ? 1 : -1) * Number(m.valor || 0);
   });
   db.trans.forEach(t => {
-    const desde = normalizeAccount(t.desde);
-    const hacia = normalizeAccount(t.hacia);
-    if (desde) {
-      if (typeof x[desde] !== 'number') x[desde] = 0;
-      x[desde] -= Number(t.valor || 0);
-    }
-    if (hacia) {
-      if (typeof x[hacia] !== 'number') x[hacia] = 0;
-      x[hacia] += Number(t.valor || 0);
-    }
+    if (typeof x[t.desde] !== 'number') x[t.desde] = 0;
+    if (typeof x[t.hacia] !== 'number') x[t.hacia] = 0;
+    x[t.desde] -= Number(t.valor || 0);
+    x[t.hacia] += Number(t.valor || 0);
   });
   return x;
 }
@@ -784,6 +775,14 @@ async function addMove(m) {
   saveLocal();
   render();
   return true;
+}
+
+function normTexto(v) {
+  return String(v ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 }
 
 function buscarPagosUsuarios() {
@@ -882,6 +881,7 @@ function renderUsuarios() {
   }
 }
 
+// Permite editar cada pago y sincroniza también el ingreso asociado en movimientos.
 async function editarPagoUsuario(id) {
   const pago = db.users.find(x => String(x.id) === String(id));
   if (!pago) return notify('No se encontró el pago seleccionado.');
@@ -971,46 +971,6 @@ async function saveConfig() {
   return true;
 }
 
-function buildLoanTag(loanId) {
-  const cleanId = String(loanId ?? '').trim();
-  return cleanId ? `[PRESTAMO:${cleanId}]` : '';
-}
-
-function findRelatedLoanMoves(loan) {
-  if (!loan) return [];
-  const categoriasPrestamo = new Set([
-    'prestamo recibido',
-    'prestamo otorgado',
-    'devolucion de prestamo'
-  ]);
-  const idLoan = String(loan.id ?? '').trim();
-  const refLoan = String(loan.referencia ?? '').trim();
-  const personaLoan = normTexto(loan.persona);
-  const fechaLoan = toIsoDate(loan.fecha);
-  const tagLoan = buildLoanTag(idLoan).toLowerCase();
-
-  return db.mov.filter(m => {
-    const cat = normTexto(m.categoria);
-    const refMov = String(m.referencia ?? '').trim();
-    const descMov = normTexto(m.descripcion);
-
-    if (tagLoan && (refMov.toLowerCase().includes(tagLoan) || descMov.includes(tagLoan))) {
-      return true;
-    }
-
-    if (!categoriasPrestamo.has(cat)) return false;
-
-    if (idLoan && refMov === idLoan) return true;
-    if (refLoan && refMov === refLoan) return true;
-
-    if (!refMov && personaLoan && normTexto(m.persona) === personaLoan && toIsoDate(m.fecha) === fechaLoan) {
-      return true;
-    }
-
-    return false;
-  });
-}
-
 async function abonarPrestamo(id) {
   const l = db.loans.find(x => String(x.id) === String(id));
   if (!l) return;
@@ -1048,18 +1008,17 @@ async function abonarPrestamo(id) {
   l.estado = nuevoEstado;
   l.abonos = abonos;
 
-  const tag = buildLoanTag(l.id);
-  const baseRef = l.referencia || String(l.id);
   const movimiento = {
     tipo: l.tipo === 'Recibido' ? 'Egreso' : 'Ingreso',
     fecha, valor, cuenta,
     categoria: 'Devolución de préstamo',
     persona: l.persona,
-    referencia: tag ? `${baseRef} ${tag}`.trim() : baseRef,
-    descripcion: `${abono.tipo} · préstamo ${l.persona} · saldo restante ${money(nuevoSaldo)}${tag ? ' ' + tag : ''}`
+    referencia: l.referencia || String(l.id),
+    descripcion: `${abono.tipo} · préstamo ${l.persona} · saldo restante ${money(nuevoSaldo)}`
   };
   const ok = await addMove(movimiento);
   if (!ok) {
+    // Revertimos el saldo del préstamo si no fue posible registrar el movimiento contable.
     if (sb) {
       const { error } = await sb.from('prestamos').update({ saldo: saldoAnterior, estado: 'Activo', abonos: abonos.slice(0, -1) }).eq('id', id);
       if (error) console.error('No fue posible revertir el préstamo tras fallar el movimiento:', error);
@@ -1075,36 +1034,17 @@ async function abonarPrestamo(id) {
 }
 
 async function eliminarPrestamo(id) {
-  const loan = db.loans.find(x => String(x.id) === String(id));
-  if (!loan) return notify('No se encontró el préstamo seleccionado.');
-
-  const movsRelacionados = findRelatedLoanMoves(loan);
-
   if (sb) {
-    for (const m of movsRelacionados) {
-      if (m && m.id !== undefined && m.id !== null) {
-        const { error: movErr } = await sb.from('movimientos').delete().eq('id', m.id);
-        if (movErr) {
-          console.error('Error eliminando movimiento cruzado del préstamo en Supabase:', movErr);
-          return notify('No se pudieron eliminar los movimientos contables del préstamo en Supabase.');
-        }
-      }
-    }
-
-    const { error: loanErr } = await sb.from('prestamos').delete().eq('id', id);
-    if (loanErr) {
-      console.error('Error eliminando préstamo en Supabase:', loanErr);
+    const { error } = await sb.from('prestamos').delete().eq('id', id);
+    if (error) {
+      console.error('Error eliminando préstamo:', error);
       return notify('Error al eliminar préstamo en Supabase.');
     }
   }
-
-  const idsMovsEliminados = new Set(movsRelacionados.map(m => String(m.id)));
-  db.mov = db.mov.filter(m => !idsMovsEliminados.has(String(m.id)));
   db.loans = db.loans.filter(x => String(x.id) !== String(id));
-
   saveLocal();
   render();
-  notify('Préstamo y movimientos asociados eliminados. Saldos actualizados.');
+  notify('Préstamo eliminado.');
 }
 
 function renderLoans() {
@@ -1152,6 +1092,8 @@ function renderLoans() {
   }
 }
 
+// Encuentra el ingreso que se creó automáticamente al registrar un pago de usuario.
+// Se compara por los datos del pago para mantener compatibilidad con registros antiguos.
 function buscarMovimientoDePagoUsuario(pago) {
   if (!pago) return null;
   const fecha = toIsoDate(pago.fecha);
@@ -1181,6 +1123,7 @@ async function del(arr, id, dbTable) {
     ? buscarMovimientoDePagoUsuario(pago)
     : null;
 
+  // Primero elimina el pago principal. Si falla, no modifica los datos locales.
   if (sb && dbTable) {
     const { error } = await sb.from(dbTable).delete().eq('id', id);
     if (error) {
@@ -1191,6 +1134,7 @@ async function del(arr, id, dbTable) {
 
   db[arr] = db[arr].filter(x => String(x.id) !== String(id));
 
+  // El ingreso asociado también debe desaparecer para actualizar resumen y saldo del medio de pago.
   if (esPagoUsuario && movimientoRelacionado) {
     if (sb) {
       const { error } = await sb.from('movimientos').delete().eq('id', movimientoRelacionado.id);
@@ -1211,6 +1155,7 @@ async function del(arr, id, dbTable) {
     : 'Registro eliminado.');
 }
 
+// Edita los datos del egreso y sincroniza el cambio con Supabase.
 async function editarEgreso(id) {
   const movimiento = db.mov.find(m => String(m.id) === String(id) && m.tipo === 'Egreso');
   if (!movimiento) return notify('No se encontró el egreso seleccionado.');
@@ -1301,7 +1246,7 @@ function renderEgresos() {
     const f = toIsoDate(m.fecha);
     if (desde && (!f || f < desde)) return false;
     if (hasta && (!f || f > hasta)) return false;
-    if (cuenta && normalizeAccount(m.cuenta) !== cuenta) return false;
+    if (cuenta && m.cuenta !== cuenta) return false;
     if (categoria && m.categoria !== categoria) return false;
     return true;
   });
@@ -1352,7 +1297,7 @@ function renderHistorialIngresosPorMedio() {
   const filtrados = (db.mov || []).filter(m => {
     const fecha = toIsoDate(m.fecha);
     if (!fecha || (desde && fecha < desde) || (hasta && fecha > hasta)) return false;
-    if (cuenta && normalizeAccount(m.cuenta) !== cuenta) return false;
+    if (cuenta && (m.cuenta || '') !== cuenta) return false;
     if (tipo && m.tipo !== tipo) return false;
     return true;
   }).sort((a,b) => toIsoDate(b.fecha).localeCompare(toIsoDate(a.fecha)));
@@ -1362,12 +1307,11 @@ function renderHistorialIngresosPorMedio() {
   let totalIngresos = 0, totalEgresos = 0;
   filtrados.forEach(m => {
     const valor = Number(m.valor) || 0;
-    const acc = normalizeAccount(m.cuenta);
     if (m.tipo === 'Ingreso') totalIngresos += valor;
     if (m.tipo === 'Egreso') totalEgresos += valor;
-    if (resumenPorCuenta[acc]) {
-      if (m.tipo === 'Ingreso') resumenPorCuenta[acc].ingresos += valor;
-      if (m.tipo === 'Egreso') resumenPorCuenta[acc].egresos += valor;
+    if (resumenPorCuenta[m.cuenta]) {
+      if (m.tipo === 'Ingreso') resumenPorCuenta[m.cuenta].ingresos += valor;
+      if (m.tipo === 'Egreso') resumenPorCuenta[m.cuenta].egresos += valor;
     }
   });
   const resumen = $('#resumenIngresosMedios');
@@ -1655,6 +1599,15 @@ function abrirSelectorExcel() {
   input.click();
 }
 
+function normKey(key) {
+  return String(key ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
 function normalizeImportedDate(val) {
   if (!val) return today();
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
@@ -1683,6 +1636,15 @@ function normalizeImportedNumber(val) {
   }
   const n = Number(s);
   return Number.isFinite(n) ? Math.round(n) : NaN;
+}
+
+function normalizeAccount(val) {
+  const clean = normKey(val);
+  if (clean.includes('nequi')) return 'Nequi';
+  if (clean.includes('bancolombia') || clean.includes('ahorro') || clean.includes('corriente')) return 'Bancolombia';
+  if (clean.includes('contactar')) return 'Contactar';
+  if (clean.includes('efectivo') || clean.includes('caja')) return 'Efectivo';
+  return 'Bancolombia';
 }
 
 function normalizeTipoImport(tipoRaw, categoriaRaw, sheetName) {
@@ -1741,7 +1703,7 @@ async function handleExcelImport(event) {
         }
 
         const f = normalizeImportedDate(pickField(rMap, ['fecha', 'dia']));
-        const acc = normalizeAccount(pickField(rMap, ['cuenta', 'medio', 'banco'])) || 'Bancolombia';
+        const acc = normalizeAccount(pickField(rMap, ['cuenta', 'medio', 'banco']));
         const usr = String(pickField(rMap, ['usuario', 'cliente', 'abonado', 'suscriptor']) || '').trim();
         const tipoRaw = pickField(rMap, ['tipo', 'movimiento', 'clase']);
         const catRaw = String(pickField(rMap, ['categoria', 'rubro', 'concepto']) || 'Otro').trim() || 'Otro';
@@ -1835,6 +1797,7 @@ async function handleExcelImport(event) {
   }
 }
 
+
 function abrirImportarEgresos() {
   const input = $('#excelEgresosInput');
   if (!input) return notify('No se encontró el selector de archivos de egresos.');
@@ -1882,7 +1845,7 @@ async function handleImportEgresos(event) {
           tipo: 'Egreso',
           fecha: normalizeImportedDate(pickField(rowMap, ['fecha', 'dia'])),
           valor: value,
-          cuenta: normalizeAccount(pickField(rowMap, ['cuenta', 'medio', 'banco'])) || 'Bancolombia',
+          cuenta: normalizeAccount(pickField(rowMap, ['cuenta', 'medio', 'banco'])),
           categoria: category,
           persona: String(pickField(rowMap, [
             'persona', 'proveedor', 'beneficiario', 'trabajador', 'tercero'
@@ -2064,7 +2027,7 @@ function initApp() {
       t.valor = Number(t.valor);
       if (!Number.isFinite(t.valor) || t.valor <= 0) return notify('Ingresa un valor mayor a 0.');
       if (t.desde === t.hacia) return notify('Selecciona cuentas diferentes.');
-      if ((balances()[t.desde] || 0) < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
+      if (balances()[t.desde] < t.valor) return notify('Saldo insuficiente en la cuenta de origen.');
 
       const localTrans = { ...t, id: uid() };
       if (sb) {
@@ -2098,7 +2061,7 @@ function initApp() {
       l.vencimiento = l.vencimiento || null;
       l.estado = 'Activo';
       l.abonos = [];
-      l.cuenta = normalizeAccount(l.cuenta) || 'Efectivo';
+      l.cuenta = l.cuenta || 'Efectivo';
       l.id = uid();
 
       if (sb) {
@@ -2113,8 +2076,6 @@ function initApp() {
       }
       db.loans.unshift(l);
 
-      const tag = buildLoanTag(l.id);
-      const baseRef = l.referencia || String(l.id);
       const movimientoOk = await addMove({
         tipo: l.tipo === 'Recibido' ? 'Ingreso' : 'Egreso',
         fecha: l.fecha,
@@ -2122,8 +2083,8 @@ function initApp() {
         cuenta: l.cuenta,
         categoria: l.tipo === 'Recibido' ? 'Préstamo recibido' : 'Préstamo otorgado',
         persona: l.persona,
-        referencia: tag ? `${baseRef} ${tag}`.trim() : baseRef,
-        descripcion: `${l.tipo === 'Recibido' ? 'Ingreso por préstamo recibido' : 'Desembolso de préstamo otorgado'} · ${l.persona}${tag ? ' ' + tag : ''}`
+        referencia: l.referencia || String(l.id),
+        descripcion: `${l.tipo === 'Recibido' ? 'Ingreso por préstamo recibido' : 'Desembolso de préstamo otorgado'} · ${l.persona}`
       });
       if (!movimientoOk) {
         db.loans = db.loans.filter(x => String(x.id) !== String(l.id));
@@ -2227,10 +2188,94 @@ function initApp() {
   loadInitialDb();
 }
 
+let appInitialized = false;
+let authBusy = false;
+
+function showLoginError(message) {
+  const box = $('#loginError');
+  if (!box) return;
+  box.textContent = message;
+  box.style.display = 'block';
+}
+
+function showAuthenticatedApp() {
+  $('#loginScreen').style.display = 'none';
+  $('#appShell').style.display = 'block';
+  if (!appInitialized) {
+    appInitialized = true;
+    initApp();
+  }
+}
+
+function showLoginScreen(message = '') {
+  $('#appShell').style.display = 'none';
+  $('#loginScreen').style.display = 'flex';
+  if (message) showLoginError(message);
+}
+
+async function cerrarSesion() {
+  if (!sb) return showLoginError('No hay conexión con el servicio de autenticación.');
+  const { error } = await sb.auth.signOut();
+  if (error) return notify('No se pudo cerrar la sesión. Intenta nuevamente.');
+  showLoginScreen();
+  $('#loginPassword').value = '';
+  notify('Sesión cerrada correctamente.');
+}
+window.cerrarSesion = cerrarSesion;
+
+async function bootAuth() {
+  if (!sb || !sb.auth) {
+    showLoginScreen('No se pudo conectar con Supabase. Verifica la conexión y la configuración del proyecto.');
+    return;
+  }
+
+  $('#loginForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (authBusy) return;
+    authBusy = true;
+    const button = $('#loginButton');
+    button.disabled = true;
+    button.textContent = 'Verificando...';
+    $('#loginError').style.display = 'none';
+    const email = $('#loginEmail').value.trim();
+    const password = $('#loginPassword').value;
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    authBusy = false;
+    button.disabled = false;
+    button.textContent = 'Ingresar';
+    if (error) {
+      showLoginError('No fue posible iniciar sesión. Revisa el correo y la contraseña.');
+      return;
+    }
+    if (data && data.session) showAuthenticatedApp();
+  });
+
+  $('#resetPasswordButton').addEventListener('click', async () => {
+    const email = $('#loginEmail').value.trim();
+    if (!email) return showLoginError('Escribe tu correo electrónico para enviarte el enlace de recuperación.');
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] });
+    if (error) return showLoginError('No se pudo enviar el correo de recuperación. Verifica el correo y la configuración de Supabase.');
+    showLoginError('Si el correo está registrado, recibirás un enlace para restablecer la contraseña.');
+  });
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (session) showAuthenticatedApp();
+    else if (event === 'SIGNED_OUT') showLoginScreen();
+  });
+
+  const { data, error } = await sb.auth.getSession();
+  if (error) {
+    showLoginScreen('No se pudo comprobar la sesión. Recarga la página e intenta nuevamente.');
+    return;
+  }
+  if (data.session) showAuthenticatedApp();
+  else showLoginScreen();
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initApp);
+  document.addEventListener('DOMContentLoaded', bootAuth);
 } else {
-  initApp();
+  bootAuth();
 }
 </script>
 </body>
